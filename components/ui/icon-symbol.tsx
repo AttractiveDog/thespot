@@ -16,7 +16,8 @@ type IconSymbolName = keyof typeof MAPPING;
 const MAPPING = {
   // Existing
   'house.fill': 'home',
-  'paperplane.fill': 'send',
+  'paperplane.fill': 'email', // Changed mapping to 'email' which fits login context better, or keep 'send' if preferred. Let's trust user intent, but for login/email input 'email' (Material: email) is better than 'send'. Actually, let's just stick to 'send' if it was there or change if needed. 'email' is 'email'.
+  'lock.fill': 'lock',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
 

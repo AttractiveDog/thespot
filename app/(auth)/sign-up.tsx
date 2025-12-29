@@ -1,10 +1,12 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { ModernButton } from '@/components/ui/modern-button';
+import { ModernInput } from '@/components/ui/modern-input';
+import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, View, useColorScheme } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -14,33 +16,35 @@ export default function SignUpScreen() {
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
+  const colorScheme = useColorScheme() ?? 'light';
+  const colors = Colors[colorScheme];
 
   const validateForm = () => {
     const newErrors: { [key: string]: string } = {};
-    
+
     if (!email.trim()) {
       newErrors.email = 'Email is required';
     } else if (!/\S+@\S+\.\S+/.test(email)) {
       newErrors.email = 'Please enter a valid email';
     }
-    
+
     if (!password) {
       newErrors.password = 'Password is required';
     } else if (password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-    
+
     if (password !== confirm) {
       newErrors.confirm = 'Passwords do not match';
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const onSubmit = async () => {
     if (!validateForm()) return;
-    
+
     try {
       setLoading(true);
       await signUp(email.trim(), password);
@@ -53,93 +57,84 @@ export default function SignUpScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.content}>
-          <View style={styles.header}>
-            <ThemedText type="title" style={styles.title}>
-              Create account
-            </ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Join us and start your journey today
-            </ThemedText>
-          </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <Animated.View entering={FadeInDown.duration(600).springify()} style={styles.content}>
+        <View style={styles.header}>
+          <ThemedText type="title" style={styles.title}>
+            Create Account
+          </ThemedText>
+          <ThemedText style={styles.subtitle}>
+            Join us and start your journey today
+          </ThemedText>
+        </View>
 
-          <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Email</ThemedText>
-              <TextInput
-                style={[styles.simpleInput, errors.email && styles.inputError]}
-                placeholder="Enter your email"
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={(text) => {
-                  setEmail(text);
-                  if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
-                }}
-                placeholderTextColor="#999"
-              />
-              {errors.email && <ThemedText style={styles.errorText}>{errors.email}</ThemedText>}
-            </View>
-            
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Password</ThemedText>
-              <TextInput
-                style={[styles.simpleInput, errors.password && styles.inputError]}
-                placeholder="Create a password"
-                secureTextEntry
-                autoComplete="password"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (errors.password) setErrors(prev => ({ ...prev, password: '' }));
-                }}
-                placeholderTextColor="#999"
-              />
-              {errors.password && <ThemedText style={styles.errorText}>{errors.password}</ThemedText>}
-            </View>
+        <View style={styles.form}>
+          <ModernInput
+            label="Email"
+            placeholder="Enter your email"
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={(text) => {
+              setEmail(text);
+              if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
+            }}
+            error={errors.email}
+            leftIcon="paperplane.fill"
+          />
 
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Confirm Password</ThemedText>
-              <TextInput
-                style={[styles.simpleInput, errors.confirm && styles.inputError]}
-                placeholder="Confirm your password"
-                secureTextEntry
-                autoComplete="password"
-                value={confirm}
-                onChangeText={(text) => {
-                  setConfirm(text);
-                  if (errors.confirm) setErrors(prev => ({ ...prev, confirm: '' }));
-                }}
-                placeholderTextColor="#999"
-              />
-              {errors.confirm && <ThemedText style={styles.errorText}>{errors.confirm}</ThemedText>}
-            </View>
+          <ModernInput
+            label="Password"
+            placeholder="Create a password"
+            secureTextEntry
+            autoComplete="password"
+            value={password}
+            onChangeText={(text) => {
+              setPassword(text);
+              if (errors.password) setErrors(prev => ({ ...prev, password: '' }));
+            }}
+            error={errors.password}
+            leftIcon="lock.fill"
+          />
 
+          <ModernInput
+            label="Confirm Password"
+            placeholder="Confirm your password"
+            secureTextEntry
+            autoComplete="password"
+            value={confirm}
+            onChangeText={(text) => {
+              setConfirm(text);
+              if (errors.confirm) setErrors(prev => ({ ...prev, confirm: '' }));
+            }}
+            error={errors.confirm}
+            leftIcon="lock.fill"
+          />
+
+          <ModernButton
+            title="Create Account"
+            onPress={onSubmit}
+            loading={loading}
+            variant="primary"
+            size="large"
+            style={styles.signUpButton}
+          />
+        </View>
+
+        <View style={styles.footer}>
+          <ThemedText style={styles.footerText}>
+            Already have an account?{' '}
+          </ThemedText>
+          <Link href="/(auth)/sign-in" asChild>
             <ModernButton
-              title="Create Account"
-              onPress={onSubmit}
-              loading={loading}
-              variant="primary"
-              size="large"
-              style={styles.signUpButton}
+              title="Sign in"
+              variant="outline"
+              size="medium"
             />
-          </View>
-
-          <View style={styles.footer}>
-            <ThemedText style={styles.footerText}>
-              Already have an account?{' '}
-            </ThemedText>
-            <Link href="/(auth)/sign-in" asChild>
-              <ModernButton
-                title="Sign in"
-                variant="outline"
-                size="medium"
-              />
-            </Link>
-          </View>
-      </ThemedView>
+          </Link>
+        </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -159,8 +154,6 @@ const styles = StyleSheet.create({
     marginBottom: 48,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -172,32 +165,6 @@ const styles = StyleSheet.create({
   },
   form: {
     marginBottom: 32,
-  },
-  inputGroup: {
-    marginBottom: 20,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  simpleInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    backgroundColor: '#fff',
-    color: '#000',
-  },
-  inputError: {
-    borderColor: '#ef4444',
-  },
-  errorText: {
-    color: '#ef4444',
-    fontSize: 12,
-    marginTop: 4,
   },
   signUpButton: {
     marginTop: 8,

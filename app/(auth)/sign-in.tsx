@@ -1,10 +1,12 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { ModernButton } from '@/components/ui/modern-button';
+import { ModernInput } from '@/components/ui/modern-input';
+import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, View, useColorScheme } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 export default function SignInScreen() {
   const { signIn } = useAuth();
@@ -12,6 +14,8 @@ export default function SignInScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const colorScheme = useColorScheme() ?? 'light';
+  const colors = Colors[colorScheme];
 
   const onSubmit = async () => {
     try {
@@ -26,68 +30,62 @@ export default function SignInScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ThemedView style={styles.content}>
-          <View style={styles.header}>
-            <ThemedText type="title" style={styles.title}>
-              Welcome back
-            </ThemedText>
-            <ThemedText style={styles.subtitle}>
-              Sign in to your account to continue
-            </ThemedText>
-          </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <Animated.View entering={FadeInDown.duration(600).springify()} style={styles.content}>
+        <View style={styles.header}>
+          <ThemedText type="title" style={styles.title}>
+            Welcome Back
+          </ThemedText>
+          <ThemedText style={styles.subtitle}>
+            Sign in to your account to continue
+          </ThemedText>
+        </View>
 
-          <View style={styles.form}>
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Email</ThemedText>
-              <TextInput
-                style={styles.simpleInput}
-                placeholder="Enter your email"
-                autoCapitalize="none"
-                autoComplete="email"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-                placeholderTextColor="#999"
-              />
-            </View>
-            
-            <View style={styles.inputGroup}>
-              <ThemedText style={styles.inputLabel}>Password</ThemedText>
-              <TextInput
-                style={styles.simpleInput}
-                placeholder="Enter your password"
-                secureTextEntry
-                autoComplete="password"
-                value={password}
-                onChangeText={setPassword}
-                placeholderTextColor="#999"
-              />
-            </View>
+        <View style={styles.form}>
+          <ModernInput
+            label="Email"
+            placeholder="Enter your email"
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            leftIcon="paperplane.fill"
+          />
 
+          <ModernInput
+            label="Password"
+            placeholder="Enter your password"
+            secureTextEntry
+            autoComplete="password"
+            value={password}
+            onChangeText={setPassword}
+            leftIcon="lock.fill"
+          />
+
+          <ModernButton
+            title="Sign In"
+            onPress={onSubmit}
+            loading={loading}
+            variant="primary"
+            size="large"
+            style={styles.signInButton}
+          />
+        </View>
+
+        <View style={styles.footer}>
+          <ThemedText style={styles.footerText}>
+            Don't have an account?{' '}
+          </ThemedText>
+          <Link href="/(auth)/sign-up" asChild>
             <ModernButton
-              title="Sign In"
-              onPress={onSubmit}
-              loading={loading}
-              variant="primary"
-              size="large"
-              style={styles.signInButton}
+              title="Create account"
+              variant="outline"
+              size="medium"
             />
-          </View>
-
-          <View style={styles.footer}>
-            <ThemedText style={styles.footerText}>
-              Don't have an account?{' '}
-            </ThemedText>
-            <Link href="/(auth)/sign-up" asChild>
-              <ModernButton
-                title="Create account"
-                variant="outline"
-                size="medium"
-              />
-            </Link>
-          </View>
-      </ThemedView>
+          </Link>
+        </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -107,8 +105,6 @@ const styles = StyleSheet.create({
     marginBottom: 48,
   },
   title: {
-    fontSize: 28,
-    fontWeight: '700',
     marginBottom: 8,
     textAlign: 'center',
   },
@@ -120,24 +116,6 @@ const styles = StyleSheet.create({
   },
   form: {
     marginBottom: 32,
-  },
-  inputGroup: {
-    marginBottom: 20,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  simpleInput: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    backgroundColor: '#fff',
-    color: '#000',
   },
   signInButton: {
     marginTop: 8,
