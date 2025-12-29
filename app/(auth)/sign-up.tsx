@@ -6,7 +6,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, SafeAreaView, StyleSheet, View, useColorScheme } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -58,7 +57,7 @@ export default function SignUpScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <Animated.View entering={FadeInDown.duration(600).springify()} style={styles.content}>
+      <View style={styles.content}>
         <View style={styles.header}>
           <ThemedText type="title" style={styles.title}>
             Create Account
@@ -73,7 +72,6 @@ export default function SignUpScreen() {
             label="Email"
             placeholder="Enter your email"
             autoCapitalize="none"
-            autoComplete="email"
             keyboardType="email-address"
             value={email}
             onChangeText={(text) => {
@@ -88,7 +86,6 @@ export default function SignUpScreen() {
             label="Password"
             placeholder="Create a password"
             secureTextEntry
-            autoComplete="password"
             value={password}
             onChangeText={(text) => {
               setPassword(text);
@@ -102,7 +99,6 @@ export default function SignUpScreen() {
             label="Confirm Password"
             placeholder="Confirm your password"
             secureTextEntry
-            autoComplete="password"
             value={confirm}
             onChangeText={(text) => {
               setConfirm(text);
@@ -134,7 +130,7 @@ export default function SignUpScreen() {
             />
           </Link>
         </View>
-      </Animated.View>
+      </View>
     </SafeAreaView>
   );
 }
