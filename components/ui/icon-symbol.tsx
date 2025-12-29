@@ -1,7 +1,7 @@
 // Fallback for using MaterialIcons on Android and web.
 
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { SymbolWeight, SymbolViewProps } from 'expo-symbols';
+import { SymbolViewProps, SymbolWeight } from 'expo-symbols';
 import { ComponentProps } from 'react';
 import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
 
@@ -14,10 +14,32 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
+  // Existing
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+
+  // Added mappings used across the app
+  'slider.horizontal.3': 'tune',
+  'xmark.circle.fill': 'cancel',
+  'exclamationmark.triangle.fill': 'warning',
+  'calendar.badge.exclamationmark': 'event-busy',
+  'calendar': 'event',
+  'location.fill': 'place',
+  'location': 'place',
+  'person.2.fill': 'group',
+  'sparkles': 'auto-awesome',
+  'person.circle.fill': 'account-circle',
+  'clock': 'schedule',
+  'info.circle': 'info',
+  'plus.circle': 'add-circle',
+  'lightbulb': 'lightbulb',
+  'tag': 'label',
+  'gear': 'settings',
+  'bell': 'notifications',
+  'questionmark.circle': 'help-outline',
+  'rectangle.portrait.and.arrow.right': 'exit-to-app',
 } as IconMapping;
 
 /**
@@ -37,5 +59,6 @@ export function IconSymbol({
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  return <MaterialIcons color={color} size={size} name={MAPPING[name]} style={style} />;
+  const materialName = MAPPING[name] || 'help-outline';
+  return <MaterialIcons color={color as any} size={size} name={materialName} style={style} />;
 }
