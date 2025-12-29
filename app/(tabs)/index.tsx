@@ -2,6 +2,7 @@ import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { ModernInput } from '@/components/ui/modern-input';
+import { Colors } from '@/constants/theme';
 import { Event, getEvents } from '@/lib/api';
 import * as Location from 'expo-location';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -15,24 +16,26 @@ import {
   useColorScheme,
   View
 } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function HomeScreen() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useColorScheme() ?? 'light';
   const isDark = colorScheme === 'dark';
+  const colors = Colors[colorScheme];
 
   const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Filter state
   const [radius, setRadius] = useState(10); // Default 10km
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [tempRadius, setTempRadius] = useState(10);
   const [tempTags, setTempTags] = useState('');
-  
+
   // Common tags
   const commonTags = ['sports', 'music', 'food', 'tech', 'art', 'gaming', 'networking', 'outdoor'];
 
@@ -138,17 +141,12 @@ export default function HomeScreen() {
     setFilterModalVisible(false);
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  };
-
   return (
-    <View style={[styles.container, isDark && styles.containerDark]}>
+    <Animated.View entering={FadeIn.duration(800)} style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, isDark && styles.headerDark]}>
+      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
         <View>
-          <ThemedText style={styles.headerTitle}>Nearby Events</ThemedText>
+          <ThemedText style={styles.headerTitle} type="title">Nearby Events</ThemedText>
           <ThemedText style={styles.headerSubtitle}>
             {location
               ? `Within ${radius}km of you`
@@ -156,14 +154,14 @@ export default function HomeScreen() {
           </ThemedText>
         </View>
         <TouchableOpacity
-          style={[styles.filterButton, isDark && styles.filterButtonDark]}
+          style={[styles.filterButton, { backgroundColor: colors.background }]}
           onPress={() => {
             setTempRadius(radius);
             setTempTags(selectedTags.join(', '));
             setFilterModalVisible(true);
           }}
         >
-          <IconSymbol name="slider.horizontal.3" size={24} color={isDark ? '#fff' : '#000'} />
+          <IconSymbol name="slider.horizontal.3" size={24} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -172,14 +170,14 @@ export default function HomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.tagsContainer}
+          style={[styles.tagsContainer, { backgroundColor: colors.card, borderBottomColor: colors.border }]}
           contentContainerStyle={styles.tagsContent}
         >
           {selectedTags.map(tag => (
-            <View key={tag} style={[styles.tag, isDark && styles.tagDark]}>
-              <ThemedText style={styles.tagText}>{tag}</ThemedText>
+            <View key={tag} style={[styles.tag, { backgroundColor: colors.primary }]}>
+              <ThemedText style={[styles.tagText, { color: colors.background }]}>{tag}</ThemedText>
               <TouchableOpacity onPress={() => toggleTag(tag)}>
-                <IconSymbol name="xmark.circle.fill" size={16} color="#666" />
+                <IconSymbol name="xmark.circle.fill" size={16} color={colors.background} />
               </TouchableOpacity>
             </View>
           ))}
@@ -191,23 +189,23 @@ export default function HomeScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
       >
         {loading ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color="#3b82f6" />
+            <ActivityIndicator size="large" color={colors.primary} />
             <ThemedText style={styles.loadingText}>Finding events near you...</ThemedText>
           </View>
         ) : error ? (
           <View style={styles.centerContainer}>
-            <IconSymbol name="exclamationmark.triangle.fill" size={48} color="#ef4444" />
-            <ThemedText style={styles.errorText}>{error}</ThemedText>
+            <IconSymbol name="exclamationmark.triangle.fill" size={48} color={colors.notification} />
+            <ThemedText style={[styles.errorText, { color: colors.notification }]}>{error}</ThemedText>
             <ModernButton title="Try Again" onPress={onRefresh} style={styles.retryButton} />
           </View>
         ) : events.length === 0 ? (
           <View style={styles.centerContainer}>
-            <IconSymbol name="calendar.badge.exclamationmark" size={48} color="#9ca3af" />
+            <IconSymbol name="calendar.badge.exclamationmark" size={48} color={colors.icon} />
             <ThemedText style={styles.emptyText}>No events found nearby</ThemedText>
             <ThemedText style={styles.emptySubtext}>
               Try adjusting your radius or filters
@@ -215,7 +213,7 @@ export default function HomeScreen() {
           </View>
         ) : (
           events.map((event) => (
-            <EventCard key={event.id} event={event} isDark={isDark} />
+            <EventCard key={event.id} event={event} colors={colors} />
           ))
         )}
       </ScrollView>
@@ -228,16 +226,16 @@ export default function HomeScreen() {
         onRequestClose={() => setFilterModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, isDark && styles.modalContentDark]}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <ThemedText style={styles.modalTitle}>Filters</ThemedText>
+              <ThemedText style={styles.modalTitle} type="title">Filters</ThemedText>
               <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-                <IconSymbol name="xmark.circle.fill" size={28} color="#666" />
+                <IconSymbol name="xmark.circle.fill" size={28} color={colors.icon} />
               </TouchableOpacity>
             </View>
 
             <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel}>Radius (km)</ThemedText>
+              <ThemedText style={styles.filterLabel} type="defaultSemiBold">Radius (km)</ThemedText>
               <ModernInput
                 placeholder="Enter radius in km"
                 value={tempRadius.toString()}
@@ -253,16 +251,15 @@ export default function HomeScreen() {
                     key={r}
                     style={[
                       styles.radiusOption,
-                      tempRadius === r && styles.radiusOptionActive,
-                      isDark && styles.radiusOptionDark,
-                      tempRadius === r && isDark && styles.radiusOptionActiveDark,
+                      { backgroundColor: colors.background },
+                      tempRadius === r && { backgroundColor: colors.primary },
                     ]}
                     onPress={() => setTempRadius(r)}
                   >
                     <ThemedText
                       style={[
                         styles.radiusOptionText,
-                        tempRadius === r && styles.radiusOptionTextActive,
+                        { color: tempRadius === r ? colors.background : colors.text },
                       ]}
                     >
                       {r}km
@@ -273,23 +270,22 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel}>Common Tags</ThemedText>
+              <ThemedText style={styles.filterLabel} type="defaultSemiBold">Common Tags</ThemedText>
               <View style={styles.commonTags}>
                 {commonTags.map((tag) => (
                   <TouchableOpacity
                     key={tag}
                     style={[
                       styles.commonTag,
-                      selectedTags.includes(tag) && styles.commonTagActive,
-                      isDark && styles.commonTagDark,
-                      selectedTags.includes(tag) && isDark && styles.commonTagActiveDark,
+                      { backgroundColor: colors.background },
+                      selectedTags.includes(tag) && { backgroundColor: colors.primary },
                     ]}
                     onPress={() => toggleTag(tag)}
                   >
                     <ThemedText
                       style={[
                         styles.commonTagText,
-                        selectedTags.includes(tag) && styles.commonTagTextActive,
+                        { color: selectedTags.includes(tag) ? colors.background : colors.text },
                       ]}
                     >
                       {tag}
@@ -300,7 +296,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel}>Custom Tags (comma-separated)</ThemedText>
+              <ThemedText style={styles.filterLabel} type="defaultSemiBold">Custom Tags (comma-separated)</ThemedText>
               <ModernInput
                 placeholder="e.g., hiking, concert, party"
                 value={tempTags}
@@ -324,33 +320,33 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </Animated.View>
   );
 }
 
-function EventCard({ event, isDark }: { event: Event; isDark: boolean }) {
+function EventCard({ event, colors }: { event: Event; colors: any }) {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   return (
-    <TouchableOpacity style={[styles.eventCard, isDark && styles.eventCardDark]}>
+    <TouchableOpacity style={[styles.eventCard, { backgroundColor: colors.card, shadowColor: colors.text }]}>
       <View style={styles.eventHeader}>
         <View style={styles.eventHeaderLeft}>
-          <ThemedText style={styles.eventTitle} numberOfLines={1}>
+          <ThemedText style={styles.eventTitle} numberOfLines={1} type="defaultSemiBold">
             {event.title}
           </ThemedText>
           <View style={styles.eventMeta}>
-            <IconSymbol name="calendar" size={14} color="#666" />
-            <ThemedText style={styles.eventMetaText}>
+            <IconSymbol name="calendar" size={14} color={colors.icon} />
+            <ThemedText style={[styles.eventMetaText, { color: colors.icon }]}>
               {formatDate(event.date)} • {event.time}
             </ThemedText>
           </View>
         </View>
         {event.distance !== undefined && (
-          <View style={[styles.distanceBadge, isDark && styles.distanceBadgeDark]}>
-            <ThemedText style={styles.distanceText}>{event.distance}km</ThemedText>
+          <View style={[styles.distanceBadge, { backgroundColor: colors.primary }]}>
+            <ThemedText style={[styles.distanceText, { color: colors.background }]}>{event.distance}km</ThemedText>
           </View>
         )}
       </View>
@@ -360,8 +356,8 @@ function EventCard({ event, isDark }: { event: Event; isDark: boolean }) {
       </ThemedText>
 
       <View style={styles.eventLocation}>
-        <IconSymbol name="location.fill" size={14} color="#3b82f6" />
-        <ThemedText style={styles.eventLocationText} numberOfLines={1}>
+        <IconSymbol name="location.fill" size={14} color={colors.secondary} />
+        <ThemedText style={[styles.eventLocationText, { color: colors.secondary }]} numberOfLines={1}>
           {event.location}
         </ThemedText>
       </View>
@@ -369,20 +365,20 @@ function EventCard({ event, isDark }: { event: Event; isDark: boolean }) {
       {event.tags && event.tags.length > 0 && (
         <View style={styles.eventTags}>
           {event.tags.slice(0, 3).map((tag, index) => (
-            <View key={index} style={[styles.eventTag, isDark && styles.eventTagDark]}>
-              <ThemedText style={styles.eventTagText}>{tag}</ThemedText>
+            <View key={index} style={[styles.eventTag, { backgroundColor: colors.background }]}>
+              <ThemedText style={[styles.eventTagText, { color: colors.text }]}>{tag}</ThemedText>
             </View>
           ))}
           {event.tags.length > 3 && (
-            <ThemedText style={styles.eventTagMore}>+{event.tags.length - 3}</ThemedText>
+            <ThemedText style={[styles.eventTagMore, { color: colors.icon }]}>+{event.tags.length - 3}</ThemedText>
           )}
         </View>
       )}
 
-      <View style={styles.eventFooter}>
+      <View style={[styles.eventFooter, { borderTopColor: colors.border }]}>
         <View style={styles.eventAttendees}>
-          <IconSymbol name="person.2.fill" size={14} color="#666" />
-          <ThemedText style={styles.eventAttendeesText}>
+          <IconSymbol name="person.2.fill" size={14} color={colors.icon} />
+          <ThemedText style={[styles.eventAttendeesText, { color: colors.icon }]}>
             {event.attendees?.length || 0}
             {event.maxAttendees ? `/${event.maxAttendees}` : ''} attending
           </ThemedText>
@@ -398,10 +394,6 @@ function EventCard({ event, isDark }: { event: Event; isDark: boolean }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  containerDark: {
-    backgroundColor: '#111',
   },
   header: {
     flexDirection: 'row',
@@ -409,17 +401,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
     paddingTop: 60,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e5e5',
-  },
-  headerDark: {
-    backgroundColor: '#1a1a1a',
-    borderBottomColor: '#333',
   },
   headerTitle: {
     fontSize: 28,
-    fontWeight: 'bold',
   },
   headerSubtitle: {
     fontSize: 14,
@@ -429,15 +414,9 @@ const styles = StyleSheet.create({
   filterButton: {
     padding: 10,
     borderRadius: 12,
-    backgroundColor: '#f5f5f5',
-  },
-  filterButtonDark: {
-    backgroundColor: '#2a2a2a',
   },
   tagsContainer: {
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e5e5',
   },
   tagsContent: {
     paddingHorizontal: 20,
@@ -449,16 +428,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: '#3b82f6',
     borderRadius: 20,
     marginRight: 8,
     gap: 6,
   },
-  tagDark: {
-    backgroundColor: '#2563eb',
-  },
   tagText: {
-    color: '#fff',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -480,7 +454,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginTop: 16,
-    color: '#ef4444',
     textAlign: 'center',
     fontSize: 16,
   },
@@ -498,18 +471,13 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   eventCard: {
-    backgroundColor: '#fff',
     borderRadius: 16,
     padding: 16,
     marginBottom: 16,
-    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
-  },
-  eventCardDark: {
-    backgroundColor: '#1a1a1a',
   },
   eventHeader: {
     flexDirection: 'row',
@@ -523,7 +491,6 @@ const styles = StyleSheet.create({
   },
   eventTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
     marginBottom: 4,
   },
   eventMeta: {
@@ -533,19 +500,13 @@ const styles = StyleSheet.create({
   },
   eventMetaText: {
     fontSize: 12,
-    color: '#666',
   },
   distanceBadge: {
-    backgroundColor: '#3b82f6',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
   },
-  distanceBadgeDark: {
-    backgroundColor: '#2563eb',
-  },
   distanceText: {
-    color: '#fff',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -563,7 +524,6 @@ const styles = StyleSheet.create({
   },
   eventLocationText: {
     fontSize: 14,
-    color: '#3b82f6',
     flex: 1,
   },
   eventTags: {
@@ -575,19 +535,13 @@ const styles = StyleSheet.create({
   eventTag: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: '#f0f0f0',
     borderRadius: 8,
-  },
-  eventTagDark: {
-    backgroundColor: '#2a2a2a',
   },
   eventTagText: {
     fontSize: 11,
-    color: '#666',
   },
   eventTagMore: {
     fontSize: 11,
-    color: '#666',
     paddingVertical: 4,
   },
   eventFooter: {
@@ -596,7 +550,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#e5e5e5',
   },
   eventAttendees: {
     flexDirection: 'row',
@@ -605,7 +558,6 @@ const styles = StyleSheet.create({
   },
   eventAttendeesText: {
     fontSize: 12,
-    color: '#666',
   },
   eventCreator: {
     fontSize: 12,
@@ -617,14 +569,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
     maxHeight: '80%',
-  },
-  modalContentDark: {
-    backgroundColor: '#1a1a1a',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -641,7 +589,6 @@ const styles = StyleSheet.create({
   },
   filterLabel: {
     fontSize: 16,
-    fontWeight: '600',
     marginBottom: 12,
   },
   radiusOptions: {
@@ -652,26 +599,12 @@ const styles = StyleSheet.create({
   radiusOption: {
     flex: 1,
     paddingVertical: 12,
-    backgroundColor: '#f5f5f5',
     borderRadius: 12,
     alignItems: 'center',
-  },
-  radiusOptionDark: {
-    backgroundColor: '#2a2a2a',
-  },
-  radiusOptionActive: {
-    backgroundColor: '#3b82f6',
-  },
-  radiusOptionActiveDark: {
-    backgroundColor: '#2563eb',
   },
   radiusOptionText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
-  },
-  radiusOptionTextActive: {
-    color: '#fff',
   },
   commonTags: {
     flexDirection: 'row',
@@ -681,24 +614,10 @@ const styles = StyleSheet.create({
   commonTag: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#f5f5f5',
     borderRadius: 20,
-  },
-  commonTagDark: {
-    backgroundColor: '#2a2a2a',
-  },
-  commonTagActive: {
-    backgroundColor: '#3b82f6',
-  },
-  commonTagActiveDark: {
-    backgroundColor: '#2563eb',
   },
   commonTagText: {
     fontSize: 14,
-    color: '#666',
-  },
-  commonTagTextActive: {
-    color: '#fff',
   },
   modalActions: {
     flexDirection: 'row',

@@ -1,13 +1,14 @@
+import { Colors, Fonts } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View, useColorScheme } from 'react-native';
 import { IconSymbol } from './icon-symbol';
 
 export type ModernInputProps = TextInputProps & {
   label?: string;
   error?: string;
-  leftIcon?: string;
-  rightIcon?: string;
+  leftIcon?: React.ComponentProps<typeof IconSymbol>['name'];
+  rightIcon?: React.ComponentProps<typeof IconSymbol>['name'];
   onRightIconPress?: () => void;
   lightColor?: string;
   darkColor?: string;
@@ -25,6 +26,9 @@ export function ModernInput({
   ...props
 }: ModernInputProps) {
   const [isFocused, setIsFocused] = useState(false);
+  const colorScheme = useColorScheme() ?? 'light';
+  const colors = Colors[colorScheme];
+
   const textColor = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
   const borderColor = useThemeColor({}, 'border');
   const backgroundColor = useThemeColor({}, 'background');
@@ -37,8 +41,9 @@ export function ModernInput({
         style={[
           styles.inputContainer,
           {
-            borderColor: error ? '#ef4444' : isFocused ? '#3b82f6' : borderColor,
+            borderColor: error ? colors.notification : isFocused ? colors.primary : borderColor,
             backgroundColor,
+            shadowColor: error ? colors.notification : isFocused ? colors.primary : 'transparent',
           },
           isFocused && styles.inputContainerFocused,
           error && styles.inputContainerError,
@@ -53,29 +58,29 @@ export function ModernInput({
             style={styles.leftIcon}
           />
         )}
-         <TextInput
-           style={[
-             styles.input,
-             { color: textColor, flex: 1 },
-             leftIcon && styles.inputWithLeftIcon,
-             rightIcon && styles.inputWithRightIcon,
-             style,
-           ]}
-           placeholderTextColor={placeholderColor}
-           onFocus={() => setIsFocused(true)}
-           onBlur={() => setIsFocused(false)}
-           autoCorrect={false}
-           spellCheck={false}
-           blurOnSubmit={false}
-           {...props}
-         />
+        <TextInput
+          style={[
+            styles.input,
+            { color: textColor, flex: 1 },
+            leftIcon && styles.inputWithLeftIcon,
+            rightIcon && styles.inputWithRightIcon,
+            style,
+          ]}
+          placeholderTextColor={placeholderColor}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          autoCorrect={false}
+          spellCheck={false}
+          blurOnSubmit={false}
+          {...props}
+        />
         {rightIcon && (
           <Pressable onPress={onRightIconPress} style={styles.rightIcon}>
             <IconSymbol name={rightIcon} size={20} color={placeholderColor} />
           </Pressable>
         )}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && <Text style={[styles.errorText, { color: colors.notification }]}>{error}</Text>}
     </View>
   );
 }
@@ -86,7 +91,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: Fonts.bodyBold,
     marginBottom: 8,
   },
   inputContainer: {
@@ -100,19 +105,16 @@ const styles = StyleSheet.create({
   },
   inputContainerFocused: {
     borderWidth: 2,
-    shadowColor: '#3b82f6',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 4,
   },
   inputContainerError: {
-    borderColor: '#ef4444',
-    shadowColor: '#ef4444',
   },
   input: {
     fontSize: 16,
-    fontWeight: '400',
+    fontFamily: Fonts.body,
   },
   inputWithLeftIcon: {
     marginLeft: 12,
@@ -127,7 +129,6 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   errorText: {
-    color: '#ef4444',
     fontSize: 12,
     marginTop: 4,
     marginLeft: 4,

@@ -1,6 +1,7 @@
+import { Colors, Fonts } from '@/constants/theme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { ActivityIndicator, Pressable, PressableProps, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, PressableProps, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 export type ModernButtonProps = PressableProps & {
   title: string;
@@ -22,32 +23,35 @@ export function ModernButton({
   disabled,
   ...props
 }: ModernButtonProps) {
+  const colorScheme = useColorScheme() ?? 'light';
+  const colors = Colors[colorScheme];
   const textColor = useThemeColor({}, 'text');
   const backgroundColor = useThemeColor({}, 'background');
-  
+
   const isDisabled = disabled || loading;
 
   const getButtonStyle = () => {
     const baseStyle = [styles.button, styles[size]];
-    
+
     switch (variant) {
       case 'primary':
         return [
           ...baseStyle,
+          { backgroundColor: colors.primary, shadowColor: colors.primary },
           styles.primaryButton,
           isDisabled && styles.disabledButton,
         ];
       case 'secondary':
         return [
           ...baseStyle,
-          { backgroundColor: backgroundColor },
+          { backgroundColor: backgroundColor, borderColor: colors.border },
           styles.secondaryButton,
           isDisabled && styles.disabledButton,
         ];
       case 'outline':
         return [
           ...baseStyle,
-          { backgroundColor: 'transparent', borderColor: textColor },
+          { backgroundColor: 'transparent', borderColor: colors.primary },
           styles.outlineButton,
           isDisabled && styles.disabledButton,
         ];
@@ -58,14 +62,14 @@ export function ModernButton({
 
   const getTextStyle = () => {
     const baseStyle = [styles.text, styles[`${size}Text`]];
-    
+
     switch (variant) {
       case 'primary':
-        return [...baseStyle, styles.primaryText];
+        return [...baseStyle, { color: colors.background }];
       case 'secondary':
-        return [...baseStyle, { color: textColor }, styles.secondaryText];
+        return [...baseStyle, { color: colors.text }];
       case 'outline':
-        return [...baseStyle, { color: textColor }, styles.outlineText];
+        return [...baseStyle, { color: colors.primary }];
       default:
         return [...baseStyle, { color: textColor }];
     }
@@ -73,19 +77,25 @@ export function ModernButton({
 
   return (
     <Pressable
-      style={({ pressed }) => [
-        getButtonStyle(),
-        pressed && !isDisabled && styles.pressed,
-        style,
-      ]}
+      style={({ pressed }) => {
+        const incomingStyle = typeof style === 'function'
+          ? style({ pressed, hovered: false })
+          : style;
+
+        return [
+          ...getButtonStyle(),
+          pressed && !isDisabled && styles.pressed,
+          incomingStyle,
+        ];
+      }}
       disabled={isDisabled}
       {...props}
     >
       <View style={styles.content}>
         {loading ? (
-          <ActivityIndicator 
-            size="small" 
-            color={variant === 'primary' ? '#ffffff' : textColor} 
+          <ActivityIndicator
+            size="small"
+            color={variant === 'primary' ? colors.background : colors.text}
             style={styles.loader}
           />
         ) : (
@@ -128,8 +138,6 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   primaryButton: {
-    backgroundColor: '#3b82f6',
-    shadowColor: '#3b82f6',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -137,7 +145,6 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     borderWidth: 1.5,
-    borderColor: '#e5e7eb',
   },
   outlineButton: {
     borderWidth: 1.5,
@@ -152,7 +159,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
   text: {
-    fontWeight: '600',
+    fontFamily: Fonts.bodyBold,
     textAlign: 'center',
   },
   smallText: {
@@ -163,15 +170,6 @@ const styles = StyleSheet.create({
   },
   largeText: {
     fontSize: 18,
-  },
-  primaryText: {
-    color: '#ffffff',
-  },
-  secondaryText: {
-    fontWeight: '500',
-  },
-  outlineText: {
-    fontWeight: '500',
   },
   loader: {
     marginRight: 8,
