@@ -1,11 +1,10 @@
 import { ThemedText } from '@/components/themed-text';
 import { ModernButton } from '@/components/ui/modern-button';
-import { ModernInput } from '@/components/ui/modern-input';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, View, useColorScheme } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, TextInput, View, useColorScheme } from 'react-native';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -68,45 +67,57 @@ export default function SignUpScreen() {
         </View>
 
         <View style={styles.form}>
-          <ModernInput
-            label="Email"
-            placeholder="Enter your email"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={(text) => {
-              setEmail(text);
-              if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
-            }}
-            error={errors.email}
-            leftIcon="paperplane.fill"
-          />
+          <View style={styles.inputGroup}>
+            <ThemedText style={styles.inputLabel}>Email</ThemedText>
+            <TextInput
+              style={[styles.input, { color: colors.text, borderColor: errors.email ? colors.notification : colors.border, backgroundColor: colors.card }]}
+              placeholder="Enter your email"
+              placeholderTextColor={colors.icon}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errors.email) setErrors(prev => ({ ...prev, email: '' }));
+              }}
+            />
+            {errors.email && <ThemedText style={[styles.errorText, { color: colors.notification }]}>{errors.email}</ThemedText>}
+          </View>
 
-          <ModernInput
-            label="Password"
-            placeholder="Create a password"
-            secureTextEntry
-            value={password}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (errors.password) setErrors(prev => ({ ...prev, password: '' }));
-            }}
-            error={errors.password}
-            leftIcon="lock.fill"
-          />
+          <View style={styles.inputGroup}>
+            <ThemedText style={styles.inputLabel}>Password</ThemedText>
+            <TextInput
+              style={[styles.input, { color: colors.text, borderColor: errors.password ? colors.notification : colors.border, backgroundColor: colors.card }]}
+              placeholder="Create a password"
+              placeholderTextColor={colors.icon}
+              secureTextEntry
+              autoComplete="password"
+              value={password}
+              onChangeText={(text) => {
+                setPassword(text);
+                if (errors.password) setErrors(prev => ({ ...prev, password: '' }));
+              }}
+            />
+            {errors.password && <ThemedText style={[styles.errorText, { color: colors.notification }]}>{errors.password}</ThemedText>}
+          </View>
 
-          <ModernInput
-            label="Confirm Password"
-            placeholder="Confirm your password"
-            secureTextEntry
-            value={confirm}
-            onChangeText={(text) => {
-              setConfirm(text);
-              if (errors.confirm) setErrors(prev => ({ ...prev, confirm: '' }));
-            }}
-            error={errors.confirm}
-            leftIcon="lock.fill"
-          />
+          <View style={styles.inputGroup}>
+            <ThemedText style={styles.inputLabel}>Confirm Password</ThemedText>
+            <TextInput
+              style={[styles.input, { color: colors.text, borderColor: errors.confirm ? colors.notification : colors.border, backgroundColor: colors.card }]}
+              placeholder="Confirm your password"
+              placeholderTextColor={colors.icon}
+              secureTextEntry
+              autoComplete="password"
+              value={confirm}
+              onChangeText={(text) => {
+                setConfirm(text);
+                if (errors.confirm) setErrors(prev => ({ ...prev, confirm: '' }));
+              }}
+            />
+            {errors.confirm && <ThemedText style={[styles.errorText, { color: colors.notification }]}>{errors.confirm}</ThemedText>}
+          </View>
 
           <ModernButton
             title="Create Account"
@@ -161,6 +172,25 @@ const styles = StyleSheet.create({
   },
   form: {
     marginBottom: 32,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    minHeight: 52,
+  },
+  errorText: {
+    fontSize: 12,
+    marginTop: 4,
   },
   signUpButton: {
     marginTop: 8,

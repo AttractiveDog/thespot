@@ -1,11 +1,10 @@
 import { ThemedText } from '@/components/themed-text';
 import { ModernButton } from '@/components/ui/modern-button';
-import { ModernInput } from '@/components/ui/modern-input';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, View, useColorScheme } from 'react-native';
+import { Alert, SafeAreaView, StyleSheet, TextInput, View, useColorScheme } from 'react-native';
 
 export default function SignInScreen() {
   const { signIn } = useAuth();
@@ -41,24 +40,32 @@ export default function SignInScreen() {
         </View>
 
         <View style={styles.form}>
-          <ModernInput
-            label="Email"
-            placeholder="Enter your email"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-            leftIcon="paperplane.fill"
-          />
+          <View style={styles.inputGroup}>
+            <ThemedText style={styles.inputLabel}>Email</ThemedText>
+            <TextInput
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
+              placeholder="Enter your email"
+              placeholderTextColor={colors.icon}
+              autoCapitalize="none"
+              autoComplete="email"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+            />
+          </View>
 
-          <ModernInput
-            label="Password"
-            placeholder="Enter your password"
-            secureTextEntry
-            value={password}
-            onChangeText={setPassword}
-            leftIcon="lock.fill"
-          />
+          <View style={styles.inputGroup}>
+            <ThemedText style={styles.inputLabel}>Password</ThemedText>
+            <TextInput
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
+              placeholder="Enter your password"
+              placeholderTextColor={colors.icon}
+              secureTextEntry
+              autoComplete="password"
+              value={password}
+              onChangeText={setPassword}
+            />
+          </View>
 
           <ModernButton
             title="Sign In"
@@ -113,6 +120,21 @@ const styles = StyleSheet.create({
   },
   form: {
     marginBottom: 32,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    marginBottom: 8,
+  },
+  input: {
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 16,
+    minHeight: 52,
   },
   signInButton: {
     marginTop: 8,

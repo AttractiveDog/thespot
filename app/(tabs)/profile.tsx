@@ -1,28 +1,67 @@
-import { useEffect, useState } from 'react';
-import { Alert, Image, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
-
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
-import { ModernInput } from '@/components/ui/modern-input';
+import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { updateProfile } from '@/lib/api';
+import { getUserAttendingEvents, getUserCreatedEvents, updateProfile } from '@/lib/api';
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+  useColorScheme
+} from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 export default function ProfileScreen() {
   const { user, token, updateUser, signOut } = useAuth();
+  const colorScheme = useColorScheme() ?? 'dark';
+  const colors = Colors[colorScheme];
+
   const [isEditing, setIsEditing] = useState(false);
   const [displayName, setDisplayName] = useState(user?.displayName || user?.email?.split('@')[0] || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [locationEnabled, setLocationEnabled] = useState<boolean>(!!user?.locationEnabled);
   const [isLoading, setIsLoading] = useState(false);
+  const [stats, setStats] = useState({
+    eventsCreated: 0,
+    eventsAttending: 0,
+    loading: true,
+  });
 
   useEffect(() => {
     setDisplayName(user?.displayName || user?.email?.split('@')[0] || '');
     setBio(user?.bio || '');
     setLocationEnabled(!!user?.locationEnabled);
   }, [user]);
+
+  useEffect(() => {
+    loadStats();
+  }, [token]);
+
+  const loadStats = async () => {
+    if (!token) return;
+    try {
+      const [created, attending] = await Promise.all([
+        getUserCreatedEvents(token),
+        getUserAttendingEvents(token),
+      ]);
+      setStats({
+        eventsCreated: created.events.length,
+        eventsAttending: attending.events.length,
+        loading: false,
+      });
+    } catch (error) {
+      console.error('Error loading stats:', error);
+      setStats({ eventsCreated: 0, eventsAttending: 0, loading: false });
+    }
+  };
 
   const handleSaveProfile = async () => {
     setIsLoading(true);
@@ -62,320 +101,514 @@ export default function ProfileScreen() {
     );
   };
 
-  const profileStats = [
-    { label: 'Events Created', value: '12', icon: 'plus.circle' },
-    { label: 'Events Attended', value: '28', icon: 'checkmark.circle' },
-    { label: 'Following', value: '156', icon: 'person.2' },
-    { label: 'Followers', value: '89', icon: 'heart' },
-  ];
-
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#6366F1', dark: '#4338CA' }}
-      headerImage={
-        <View style={styles.headerContent}>
-          <View style={styles.avatarContainer}>
-            {user?.profilePicture ? (
-              <Image
-                source={{ uri: user.profilePicture }}
-                style={styles.avatarImage}
-              />
-            ) : (
-              <IconSymbol
-                size={120}
-                color="white"
-                name="person.circle.fill"
-                style={styles.avatar}
-              />
-            )}
-          </View>
-        </View>
-      }>
-      <ThemedView style={styles.profileHeader}>
-        <View style={styles.nameContainer}>
-          <ThemedText type="title" style={styles.displayName}>
-            {displayName || 'User'}
+    <Animated.View entering={FadeIn.duration(800)} style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Header - Matching other tabs */}
+      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+        <View>
+          <ThemedText style={styles.headerTitle} type="title">Profile</ThemedText>
+          <ThemedText style={styles.headerSubtitle}>
+            Manage your account and preferences
           </ThemedText>
-          <TouchableOpacity
-            onPress={() => setIsEditing(!isEditing)}
-            style={styles.editButton}>
-            <IconSymbol 
-              name={isEditing ? "xmark.circle" : "pencil.circle"} 
-              size={24} 
-              color="#6366F1" 
-            />
-          </TouchableOpacity>
         </View>
-        
-        {user && (
-          <ThemedText style={styles.email}>{user.email}</ThemedText>
-        )}
-        {user?.username && (
-          <ThemedText style={styles.username}>@{user.username}</ThemedText>
-        )}
-        
-        {bio && !isEditing && (
-          <ThemedText style={styles.bio}>{bio}</ThemedText>
-        )}
-      </ThemedView>
+        <Pressable
+          onPress={() => setIsEditing(!isEditing)}
+          style={[styles.editIconButton, { backgroundColor: colors.primary + '20' }]}
+        >
+          <IconSymbol
+            name={isEditing ? "xmark" : "pencil"}
+            size={20}
+            color={colors.primary}
+          />
+        </Pressable>
+      </View>
 
-      {isEditing && (
-        <ThemedView style={styles.editForm}>
-          <ThemedText type="subtitle" style={styles.sectionTitle}>Edit Profile</ThemedText>
-          
-          <View style={styles.inputContainer}>
-            <ThemedText style={styles.inputLabel}>Display Name</ThemedText>
-            <ModernInput
-              placeholder="Enter display name"
-              value={displayName}
-              onChangeText={setDisplayName}
-              style={styles.input}
-            />
-          </View>
-
-          <View style={styles.inputContainer}>
-            <ThemedText style={styles.inputLabel}>Bio</ThemedText>
-            <ModernInput
-              placeholder="Tell us about yourself"
-              value={bio}
-              onChangeText={setBio}
-              multiline
-              numberOfLines={3}
-              style={[styles.input, styles.textArea]}
-            />
-          </View>
-
-          <View style={styles.toggleRow}>
-            <ThemedText style={styles.inputLabel}>Location Enabled</ThemedText>
-            <Switch value={locationEnabled} onValueChange={setLocationEnabled} />
-          </View>
-
-          <View style={styles.buttonRow}>
-            <ModernButton
-              title="Cancel"
-              onPress={() => setIsEditing(false)}
-              variant="outline"
-              size="medium"
-              style={styles.cancelButton}
-            />
-            <ModernButton
-              title={isLoading ? "Saving..." : "Save"}
-              onPress={handleSaveProfile}
-              variant="primary"
-              size="medium"
-              disabled={isLoading}
-              style={styles.saveButton}
-            />
-          </View>
-        </ThemedView>
-      )}
-
-      <ThemedView style={styles.statsContainer}>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>Statistics</ThemedText>
-        <View style={styles.statsGrid}>
-          {profileStats.map((stat, index) => (
-            <View key={index} style={styles.statItem}>
-              <IconSymbol name={stat.icon} size={24} color="#6366F1" />
-              <ThemedText style={styles.statValue}>{stat.value}</ThemedText>
-              <ThemedText style={styles.statLabel}>{stat.label}</ThemedText>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Profile Card */}
+        <Animated.View
+          entering={FadeInDown.delay(100).duration(600)}
+          style={[styles.profileCard, { backgroundColor: colors.card }]}
+        >
+          {/* Avatar Section */}
+          <View style={styles.avatarSection}>
+            <View style={[styles.avatarContainer, { borderColor: colors.primary }]}>
+              {user?.profilePicture ? (
+                <Image
+                  source={{ uri: user.profilePicture }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                  <IconSymbol
+                    size={48}
+                    color={colors.primary}
+                    name="person.fill"
+                  />
+                </View>
+              )}
             </View>
-          ))}
-        </View>
-      </ThemedView>
 
-      <ThemedView style={styles.actionsContainer}>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>Account</ThemedText>
-        
-        <TouchableOpacity style={styles.actionItem}>
-          <View style={styles.actionContent}>
-            <IconSymbol name="gear" size={20} color="#6B7280" />
-            <ThemedText style={styles.actionText}>Settings</ThemedText>
+            <View style={styles.profileInfo}>
+              <ThemedText style={[styles.displayName, { fontFamily: Fonts.displayRegular }]}>
+                {displayName || 'User'}
+              </ThemedText>
+              {user?.username && (
+                <ThemedText style={styles.username}>@{user.username}</ThemedText>
+              )}
+              {user?.email && (
+                <ThemedText style={styles.email}>{user.email}</ThemedText>
+              )}
+            </View>
           </View>
-          <IconSymbol name="chevron.right" size={16} color="#6B7280" />
-        </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionItem}>
-          <View style={styles.actionContent}>
-            <IconSymbol name="bell" size={20} color="#6B7280" />
-            <ThemedText style={styles.actionText}>Notifications</ThemedText>
+          {/* Bio Section */}
+          {!isEditing && bio && (
+            <View style={styles.bioSection}>
+              <ThemedText style={[styles.bio, { fontFamily: Fonts.body }]}>{bio}</ThemedText>
+            </View>
+          )}
+        </Animated.View>
+
+        {/* Edit Form Modal */}
+        {isEditing && (
+          <Animated.View
+            entering={FadeInDown.delay(200).duration(600)}
+            style={[styles.editCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <View style={styles.editHeader}>
+              <IconSymbol name="pencil.circle.fill" size={24} color={colors.primary} />
+              <ThemedText style={[styles.editTitle, { fontFamily: Fonts.displayRegular }]}>
+                Edit Profile
+              </ThemedText>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                Display Name
+              </ThemedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                    fontFamily: Fonts.body,
+                  },
+                ]}
+                placeholder="Enter display name"
+                placeholderTextColor={colors.tabIconDefault}
+                value={displayName}
+                onChangeText={setDisplayName}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                Bio
+              </ThemedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.textArea,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.background,
+                    fontFamily: Fonts.body,
+                  },
+                ]}
+                placeholder="Tell us about yourself..."
+                placeholderTextColor={colors.tabIconDefault}
+                value={bio}
+                onChangeText={setBio}
+                multiline
+                numberOfLines={4}
+              />
+            </View>
+
+            <View style={styles.toggleContainer}>
+              <View style={styles.toggleLeft}>
+                <IconSymbol name="location.fill" size={20} color={colors.primary} />
+                <View>
+                  <ThemedText style={[styles.toggleLabel, { fontFamily: Fonts.bodyBold }]}>
+                    Location Services
+                  </ThemedText>
+                  <ThemedText style={styles.toggleSubtext}>
+                    Enable to find nearby events
+                  </ThemedText>
+                </View>
+              </View>
+              <Switch
+                value={locationEnabled}
+                onValueChange={setLocationEnabled}
+                trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                thumbColor={locationEnabled ? colors.primary : colors.tabIconDefault}
+              />
+            </View>
+
+            <View style={styles.editActions}>
+              <ModernButton
+                title="Cancel"
+                onPress={() => {
+                  setIsEditing(false);
+                  setDisplayName(user?.displayName || user?.email?.split('@')[0] || '');
+                  setBio(user?.bio || '');
+                  setLocationEnabled(!!user?.locationEnabled);
+                }}
+                variant="secondary"
+                size="medium"
+                style={styles.actionButton}
+              />
+              <ModernButton
+                title={isLoading ? "Saving..." : "Save"}
+                onPress={handleSaveProfile}
+                variant="primary"
+                size="medium"
+                disabled={isLoading}
+                style={[styles.actionButton, { backgroundColor: colors.primary }]}
+              />
+            </View>
+          </Animated.View>
+        )}
+
+        {/* Stats Section */}
+        <Animated.View
+          entering={FadeInDown.delay(300).duration(600)}
+          style={[styles.statsCard, { backgroundColor: colors.card }]}
+        >
+          <View style={styles.statsHeader}>
+            <IconSymbol name="chart.bar.fill" size={20} color={colors.primary} />
+            <ThemedText style={[styles.statsTitle, { fontFamily: Fonts.displayRegular }]}>
+              Activity
+            </ThemedText>
           </View>
-          <IconSymbol name="chevron.right" size={16} color="#6B7280" />
-        </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionItem}>
-          <View style={styles.actionContent}>
-            <IconSymbol name="questionmark.circle" size={20} color="#6B7280" />
-            <ThemedText style={styles.actionText}>Help & Support</ThemedText>
+          {stats.loading ? (
+            <View style={styles.statsLoading}>
+              <ActivityIndicator size="small" color={colors.primary} />
+            </View>
+          ) : (
+            <View style={styles.statsGrid}>
+              <View style={[styles.statItem, { backgroundColor: colors.background }]}>
+                <IconSymbol name="plus.circle.fill" size={32} color={colors.primary} />
+                <ThemedText style={[styles.statValue, { color: colors.primary, fontFamily: Fonts.displayRegular }]}>
+                  {stats.eventsCreated}
+                </ThemedText>
+                <ThemedText style={[styles.statLabel, { fontFamily: Fonts.body }]}>
+                  Events Created
+                </ThemedText>
+              </View>
+
+              <View style={[styles.statItem, { backgroundColor: colors.background }]}>
+                <IconSymbol name="checkmark.circle.fill" size={32} color={colors.secondary} />
+                <ThemedText style={[styles.statValue, { color: colors.secondary, fontFamily: Fonts.displayRegular }]}>
+                  {stats.eventsAttending}
+                </ThemedText>
+                <ThemedText style={[styles.statLabel, { fontFamily: Fonts.body }]}>
+                  Events Attending
+                </ThemedText>
+              </View>
+            </View>
+          )}
+        </Animated.View>
+
+        {/* Settings Section */}
+        <Animated.View
+          entering={FadeInDown.delay(400).duration(600)}
+          style={[styles.settingsCard, { backgroundColor: colors.card }]}
+        >
+          <View style={styles.settingsHeader}>
+            <IconSymbol name="gear" size={20} color={colors.primary} />
+            <ThemedText style={[styles.settingsTitle, { fontFamily: Fonts.displayRegular }]}>
+              Settings
+            </ThemedText>
           </View>
-          <IconSymbol name="chevron.right" size={16} color="#6B7280" />
-        </TouchableOpacity>
 
-        <View style={styles.signOutContainer}>
+          <Pressable style={[styles.settingItem, { borderBottomColor: colors.border }]}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIcon, { backgroundColor: colors.primary + '20' }]}>
+                <IconSymbol name="bell.fill" size={18} color={colors.primary} />
+              </View>
+              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
+                Notifications
+              </ThemedText>
+            </View>
+            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
+          </Pressable>
+
+          <Pressable style={[styles.settingItem, { borderBottomColor: colors.border }]}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIcon, { backgroundColor: colors.secondary + '20' }]}>
+                <IconSymbol name="lock.fill" size={18} color={colors.secondary} />
+              </View>
+              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
+                Privacy
+              </ThemedText>
+            </View>
+            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
+          </Pressable>
+
+          <Pressable style={styles.settingItem}>
+            <View style={styles.settingLeft}>
+              <View style={[styles.settingIcon, { backgroundColor: colors.accent + '20' }]}>
+                <IconSymbol name="questionmark.circle.fill" size={18} color={colors.accent} />
+              </View>
+              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
+                Help & Support
+              </ThemedText>
+            </View>
+            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
+          </Pressable>
+        </Animated.View>
+
+        {/* Sign Out Button */}
+        <Animated.View
+          entering={FadeInDown.delay(500).duration(600)}
+          style={styles.signOutSection}
+        >
           <ModernButton
             title="Sign Out"
             onPress={handleSignOut}
             variant="outline"
             size="large"
-            leftIcon={<IconSymbol name="rectangle.portrait.and.arrow.right" size={18} color="#EF4444" />}
-            style={styles.signOutButton}
+            leftIcon={<IconSymbol name="rectangle.portrait.and.arrow.right" size={20} color="#EF4444" />}
+            style={[styles.signOutButton, { borderColor: '#EF4444' }]}
           />
-        </View>
-      </ThemedView>
-    </ParallaxScrollView>
+        </Animated.View>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  headerContent: {
+  container: {
     flex: 1,
-    justifyContent: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+    padding: 20,
+    paddingTop: 60,
+    borderBottomWidth: 1,
+  },
+  headerTitle: {
+    fontSize: 28,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    opacity: 0.6,
+    marginTop: 4,
+  },
+  editIconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+    gap: 16,
+    paddingBottom: 40,
+  },
+  profileCard: {
+    borderRadius: 16,
+    padding: 24,
+    gap: 20,
+  },
+  avatarSection: {
+    alignItems: 'center',
+    gap: 16,
   },
   avatarContainer: {
-    marginTop: 40,
-  },
-  avatar: {
-    opacity: 0.9,
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 3,
+    overflow: 'hidden',
   },
   avatarImage: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
+    width: '100%',
+    height: '100%',
   },
-  profileHeader: {
+  avatarPlaceholder: {
+    width: '100%',
+    height: '100%',
     alignItems: 'center',
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(107, 114, 128, 0.2)',
-    marginBottom: 20,
+    justifyContent: 'center',
   },
-  nameContainer: {
-    flexDirection: 'row',
+  profileInfo: {
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 8,
+    gap: 4,
   },
   displayName: {
-    textAlign: 'center',
-  },
-  editButton: {
-    padding: 4,
-  },
-  email: {
-    fontSize: 16,
-    opacity: 0.7,
-    marginBottom: 8,
+    fontSize: 24,
+    fontWeight: '600',
   },
   username: {
     fontSize: 14,
     opacity: 0.7,
-    marginBottom: 8,
+  },
+  email: {
+    fontSize: 13,
+    opacity: 0.5,
+  },
+  bioSection: {
+    paddingTop: 8,
   },
   bio: {
     fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
     opacity: 0.8,
-    lineHeight: 20,
   },
-  editForm: {
-    gap: 16,
-    marginBottom: 20,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(99, 102, 241, 0.05)',
+  editCard: {
+    borderRadius: 16,
+    padding: 20,
+    gap: 20,
+    borderWidth: 1,
   },
-  sectionTitle: {
-    marginBottom: 12,
+  editHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  inputContainer: {
+  editTitle: {
+    fontSize: 20,
+  },
+  inputGroup: {
     gap: 8,
   },
   inputLabel: {
     fontSize: 14,
-    fontWeight: '600',
   },
   input: {
-    borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
-    borderRadius: 8,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontSize: 15,
+    minHeight: 48,
   },
-  toggleRow: {
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+    paddingTop: 12,
+  },
+  toggleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingVertical: 8,
   },
-  textArea: {
-    minHeight: 80,
-    textAlignVertical: 'top',
+  toggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
   },
-  buttonRow: {
+  toggleLabel: {
+    fontSize: 14,
+  },
+  toggleSubtext: {
+    fontSize: 12,
+    opacity: 0.6,
+    marginTop: 2,
+  },
+  editActions: {
     flexDirection: 'row',
     gap: 12,
     marginTop: 8,
   },
-  cancelButton: {
+  actionButton: {
     flex: 1,
-    borderColor: '#6B7280',
   },
-  saveButton: {
-    flex: 1,
-    backgroundColor: '#6366F1',
+  statsCard: {
+    borderRadius: 16,
+    padding: 20,
+    gap: 16,
   },
-  statsContainer: {
-    marginBottom: 20,
+  statsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  statsTitle: {
+    fontSize: 18,
+  },
+  statsLoading: {
+    paddingVertical: 20,
+    alignItems: 'center',
   },
   statsGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
+    gap: 12,
   },
   statItem: {
     flex: 1,
-    minWidth: '45%',
-    alignItems: 'center',
-    padding: 16,
     borderRadius: 12,
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    padding: 16,
+    alignItems: 'center',
+    gap: 8,
   },
   statValue: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
-    marginTop: 8,
-    color: '#6366F1',
   },
   statLabel: {
     fontSize: 12,
     opacity: 0.7,
     textAlign: 'center',
-    marginTop: 4,
   },
-  actionsContainer: {
+  settingsCard: {
+    borderRadius: 16,
+    padding: 20,
     gap: 16,
   },
-  actionItem: {
+  settingsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 4,
+  },
+  settingsTitle: {
+    fontSize: 18,
+  },
+  settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(107, 114, 128, 0.05)',
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
-  actionContent: {
+  settingLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  actionText: {
-    fontSize: 16,
-    fontWeight: '500',
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  signOutContainer: {
-    marginTop: 20,
-    paddingTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(107, 114, 128, 0.2)',
+  settingText: {
+    fontSize: 15,
+  },
+  signOutSection: {
+    marginTop: 8,
   },
   signOutButton: {
-    borderColor: '#EF4444',
+    borderWidth: 1.5,
   },
 });

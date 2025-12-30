@@ -37,40 +37,49 @@ export function ModernInput({
   return (
     <View style={styles.container}>
       {label && <Text style={[styles.label, { color: textColor }]}>{label}</Text>}
-      style={[
-        style = { styles.leftIcon }
-        />
-      )}
-      <TextInput
+      <View
         style={[
-          styles.input,
-          { color: textColor, flex: 1 },
-          leftIcon && styles.inputWithLeftIcon,
-          rightIcon && styles.inputWithRightIcon,
-          style,
+          styles.inputContainer,
+          {
+            borderColor: error ? colors.notification : isFocused ? colors.primary : borderColor,
+            backgroundColor,
+            shadowColor: error ? colors.notification : isFocused ? colors.primary : 'transparent',
+          },
+          isFocused && styles.inputContainerFocused,
+          error && styles.inputContainerError,
         ]}
-        placeholderTextColor={placeholderColor}
-        onFocus={(e) => {
-          setIsFocused(true);
-          props.onFocus?.(e);
-        }}
-        onBlur={(e) => {
-          setIsFocused(false);
-          props.onBlur?.(e);
-        }}
-        autoCorrect={false}
-        spellCheck={false}
-        blurOnSubmit={false}
-        {...props}
-      />
-      {rightIcon && (
-        <Pressable onPress={onRightIconPress} style={styles.rightIcon}>
-          <IconSymbol name={rightIcon} size={20} color={placeholderColor} />
-        </Pressable>
-      )}
+      >
+        {leftIcon && (
+          <IconSymbol
+            name={leftIcon}
+            size={20}
+            color={placeholderColor}
+            style={styles.leftIcon}
+          />
+        )}
+        <TextInput
+          style={[
+            styles.input,
+            { color: textColor, flex: 1 },
+            leftIcon && styles.inputWithLeftIcon,
+            rightIcon && styles.inputWithRightIcon,
+            style,
+          ]}
+          placeholderTextColor={placeholderColor}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          autoCorrect={false}
+          spellCheck={false}
+          {...props}
+        />
+        {rightIcon && (
+          <Pressable onPress={onRightIconPress} style={styles.rightIcon}>
+            <IconSymbol name={rightIcon} size={20} color={placeholderColor} />
+          </Pressable>
+        )}
+      </View>
+      {error && <Text style={[styles.errorText, { color: colors.notification }]}>{error}</Text>}
     </View>
-      { error && <Text style={[styles.errorText, { color: colors.notification }]}>{error}</Text> }
-    </View >
   );
 }
 
@@ -86,7 +95,7 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,

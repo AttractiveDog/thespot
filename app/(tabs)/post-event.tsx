@@ -1,15 +1,28 @@
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
+import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { createEvent } from '@/lib/api';
 import * as Location from 'expo-location';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  useColorScheme
+} from 'react-native';
 
 export default function PostEventScreen() {
   const { user, token } = useAuth();
+  const colorScheme = useColorScheme() ?? 'dark';
+  const colors = Colors[colorScheme];
+
   const [eventTitle, setEventTitle] = useState('');
   const [eventDescription, setEventDescription] = useState('');
   const [eventLocation, setEventLocation] = useState('');
@@ -20,12 +33,11 @@ export default function PostEventScreen() {
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [locationCoordinates, setLocationCoordinates] = useState<{latitude: number, longitude: number} | null>(null);
-  
-  const descriptionRef = useRef<TextInput>(null);
-  const tagsRef = useRef<TextInput>(null);
+  const [locationCoordinates, setLocationCoordinates] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
-  // Get user's current location on component mount
   useEffect(() => {
     getCurrentLocation();
   }, []);
@@ -40,8 +52,7 @@ export default function PostEventScreen() {
       }
 
       const location = await Location.getCurrentPositionAsync({});
-      
-      // Store coordinates for database
+
       setLocationCoordinates({
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
@@ -54,7 +65,8 @@ export default function PostEventScreen() {
 
       if (reverseGeocode.length > 0) {
         const address = reverseGeocode[0];
-        const locationString = `${address.city || address.region || 'Unknown'}, ${address.country || 'Unknown'}`;
+        const locationString = `${address.city || address.region || 'Unknown'}, ${address.country || 'Unknown'
+          }`;
         setEventLocation(locationString);
       }
     } catch (error) {
@@ -67,9 +79,9 @@ export default function PostEventScreen() {
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', {
-      month: '2-digit',
-      day: '2-digit',
-      year: 'numeric'
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
     });
   };
 
@@ -77,85 +89,71 @@ export default function PostEventScreen() {
     return date.toLocaleTimeString('en-US', {
       hour: '2-digit',
       minute: '2-digit',
-      hour12: true
+      hour12: true,
     });
-  };
-
-  const onDateChange = (selectedDate: Date) => {
-    setEventDate(selectedDate);
-    setShowDatePicker(false);
-  };
-
-  const onTimeChange = (selectedTime: Date) => {
-    setEventTime(selectedTime);
-    setShowTimePicker(false);
   };
 
   const handlePostEvent = async () => {
     if (!eventTitle.trim() || !eventDescription.trim() || !eventLocation.trim()) {
-      Alert.alert('Error', 'Please fill in all required fields');
+      Alert.alert('Missing Information', 'Please fill in all required fields');
       return;
     }
 
     if (!token) {
-      Alert.alert('Error', 'You must be logged in to post an event');
+      Alert.alert('Authentication Required', 'You must be logged in to post an event');
       return;
     }
 
     setIsLoading(true);
-    
+
     try {
-      // Combine date and time into a single datetime
       const eventDateTime = new Date(eventDate);
-      const [timeString, period] = eventTime.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true
-      }).split(' ');
-      
+      const [timeString, period] = eventTime
+        .toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        })
+        .split(' ');
+
       const [hours, minutes] = timeString.split(':');
       let hour24 = parseInt(hours);
       if (period === 'PM' && hour24 !== 12) hour24 += 12;
       if (period === 'AM' && hour24 === 12) hour24 = 0;
-      
+
       eventDateTime.setHours(hour24, parseInt(minutes));
 
       const eventData = {
         title: eventTitle.trim(),
         description: eventDescription.trim(),
         location: eventLocation.trim(),
-        coordinates: locationCoordinates, // Include coordinates for database
+        coordinates: locationCoordinates || undefined,
         date: eventDateTime.toISOString(),
         time: eventTime.toLocaleTimeString('en-US', {
           hour: '2-digit',
           minute: '2-digit',
-          hour12: true
+          hour12: true,
         }),
         tags: eventTags.trim(),
         isPublic: true,
       };
 
-      const response = await createEvent(eventData, token);
-      
-      Alert.alert(
-        'Success!', 
-        'Your event has been posted successfully!',
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              // Clear form
-              setEventTitle('');
-              setEventDescription('');
-              setEventLocation('');
-              setEventDate(new Date());
-              setEventTime(new Date());
-              setEventTags('');
-              setLocationCoordinates(null);
-            }
-          }
-        ]
-      );
+      await createEvent(eventData, token);
+
+      Alert.alert('Success!', 'Your event has been posted successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            setEventTitle('');
+            setEventDescription('');
+            setEventLocation('');
+            setEventDate(new Date());
+            setEventTime(new Date());
+            setEventTags('');
+            setLocationCoordinates(null);
+          },
+        },
+      ]);
     } catch (error: any) {
       console.error('Error creating event:', error);
       Alert.alert('Error', error.message || 'Failed to post event. Please try again.');
@@ -165,320 +163,440 @@ export default function PostEventScreen() {
   };
 
   return (
-    <ScrollView 
-      style={styles.container}
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
     >
-        <View style={[styles.header, { backgroundColor: '#FF6B6B' }]}>
-          <IconSymbol
-            size={120}
-            color="rgba(255, 255, 255, 0.8)"
-            name="plus.circle.fill"
-            style={styles.headerIcon}
-          />
-        </View>
-        
-        <ThemedView style={styles.content}>
-          <ThemedView style={styles.titleContainer}>
-            <ThemedText type="title">Create Event</ThemedText>
-            <IconSymbol name="sparkles" size={24} color="#FF6B6B" />
-          </ThemedView>
-
-      {user && (
-        <ThemedView style={styles.userContainer}>
-          <View style={styles.userInfo}>
-            <IconSymbol name="person.circle.fill" size={24} color="#FF6B6B" />
-            <ThemedText style={styles.userEmail}>Posting as: {user.email}</ThemedText>
-          </View>
-        </ThemedView>
-      )}
-
-      <ThemedView style={styles.formContainer}>
-        <ThemedText type="subtitle" style={styles.sectionTitle}>Event Details</ThemedText>
-        
-        <View style={styles.inputContainer}>
-          <ThemedText style={styles.inputLabel}>Event Title *</ThemedText>
-          <TextInput
-            placeholder="Enter event title"
-            value={eventTitle}
-            onChangeText={setEventTitle}
-            style={[styles.basicInput, styles.input]}
-            placeholderTextColor="#999"
-            returnKeyType="next"
-            onSubmitEditing={() => descriptionRef.current?.focus()}
-            blurOnSubmit={false}
-          />
-        </View>
-
-        <View style={styles.inputContainer}>
-          <ThemedText style={styles.inputLabel}>Description *</ThemedText>
-          <TextInput
-            ref={descriptionRef}
-            placeholder="Describe your event"
-            value={eventDescription}
-            onChangeText={setEventDescription}
-            multiline
-            numberOfLines={4}
-            style={[styles.basicInput, styles.input, styles.textArea]}
-            placeholderTextColor="#999"
-            returnKeyType="next"
-            onSubmitEditing={() => locationRef.current?.focus()}
-            blurOnSubmit={false}
-          />
-        </View>
-
-        <View style={styles.inputContainer}>
-          <ThemedText style={styles.inputLabel}>Location *</ThemedText>
-          <View style={styles.locationContainer}>
-            <TextInput
-              placeholder={isGettingLocation ? "Getting your location..." : "Event location"}
-              value={eventLocation}
-              onChangeText={setEventLocation}
-              style={[styles.basicInput, styles.input, styles.locationInput]}
-              placeholderTextColor="#999"
-              returnKeyType="next"
-              onSubmitEditing={() => dateRef.current?.focus()}
-              blurOnSubmit={false}
-              editable={!isGettingLocation}
-            />
-            <ModernButton
-              title=""
-              onPress={getCurrentLocation}
-              variant="secondary"
-              size="small"
-              disabled={isGettingLocation}
-              leftIcon={<IconSymbol name="location" size={16} color="#FF6B6B" />}
-              style={styles.locationButton}
-            />
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          <View style={[styles.inputContainer, styles.halfWidth]}>
-            <ThemedText style={styles.inputLabel}>Date</ThemedText>
-            <ModernButton
-              title={formatDate(eventDate)}
-              onPress={() => setShowDatePicker(true)}
-              variant="secondary"
-              size="medium"
-              leftIcon={<IconSymbol name="calendar" size={16} color="#FF6B6B" />}
-              style={styles.pickerButton}
-            />
-            {showDatePicker && (
-              <Modal
-                visible={showDatePicker}
-                transparent={true}
-                animationType="slide"
-              >
-                <View style={styles.modalOverlay}>
-                  <View style={styles.modalContent}>
-                    <ThemedText type="subtitle" style={styles.modalTitle}>Select Date</ThemedText>
-                    <View style={styles.dateTimeContainer}>
-                      <View style={styles.dateTimeRow}>
-                        <ThemedText style={styles.dateTimeLabel}>Month:</ThemedText>
-                        <TextInput
-                          value={(eventDate.getMonth() + 1).toString().padStart(2, '0')}
-                          onChangeText={(text) => {
-                            const month = parseInt(text) - 1;
-                            if (month >= 0 && month <= 11) {
-                              const newDate = new Date(eventDate);
-                              newDate.setMonth(month);
-                              setEventDate(newDate);
-                            }
-                          }}
-                          style={styles.dateTimeInput}
-                          keyboardType="numeric"
-                          maxLength={2}
-                        />
-                      </View>
-                      <View style={styles.dateTimeRow}>
-                        <ThemedText style={styles.dateTimeLabel}>Day:</ThemedText>
-                        <TextInput
-                          value={eventDate.getDate().toString().padStart(2, '0')}
-                          onChangeText={(text) => {
-                            const day = parseInt(text);
-                            if (day >= 1 && day <= 31) {
-                              const newDate = new Date(eventDate);
-                              newDate.setDate(day);
-                              setEventDate(newDate);
-                            }
-                          }}
-                          style={styles.dateTimeInput}
-                          keyboardType="numeric"
-                          maxLength={2}
-                        />
-                      </View>
-                      <View style={styles.dateTimeRow}>
-                        <ThemedText style={styles.dateTimeLabel}>Year:</ThemedText>
-                        <TextInput
-                          value={eventDate.getFullYear().toString()}
-                          onChangeText={(text) => {
-                            const year = parseInt(text);
-                            if (year >= new Date().getFullYear()) {
-                              const newDate = new Date(eventDate);
-                              newDate.setFullYear(year);
-                              setEventDate(newDate);
-                            }
-                          }}
-                          style={styles.dateTimeInput}
-                          keyboardType="numeric"
-                          maxLength={4}
-                        />
-                      </View>
-                    </View>
-                    <View style={styles.modalButtons}>
-                      <ModernButton
-                        title="Cancel"
-                        onPress={() => setShowDatePicker(false)}
-                        variant="secondary"
-                        size="medium"
-                        style={styles.modalButton}
-                      />
-                      <ModernButton
-                        title="Done"
-                        onPress={() => setShowDatePicker(false)}
-                        variant="primary"
-                        size="medium"
-                        style={styles.modalButton}
-                      />
-                    </View>
-                  </View>
-                </View>
-              </Modal>
-            )}
-          </View>
-
-          <View style={[styles.inputContainer, styles.halfWidth]}>
-            <ThemedText style={styles.inputLabel}>Time</ThemedText>
-            <ModernButton
-              title={formatTime(eventTime)}
-              onPress={() => setShowTimePicker(true)}
-              variant="secondary"
-              size="medium"
-              leftIcon={<IconSymbol name="clock" size={16} color="#FF6B6B" />}
-              style={styles.pickerButton}
-            />
-            {showTimePicker && (
-              <Modal
-                visible={showTimePicker}
-                transparent={true}
-                animationType="slide"
-              >
-                <View style={styles.modalOverlay}>
-                  <View style={styles.modalContent}>
-                    <ThemedText type="subtitle" style={styles.modalTitle}>Select Time</ThemedText>
-                    <View style={styles.dateTimeContainer}>
-                      <View style={styles.dateTimeRow}>
-                        <ThemedText style={styles.dateTimeLabel}>Hour:</ThemedText>
-                        <TextInput
-                          value={eventTime.getHours().toString().padStart(2, '0')}
-                          onChangeText={(text) => {
-                            const hour = parseInt(text);
-                            if (hour >= 0 && hour <= 23) {
-                              const newTime = new Date(eventTime);
-                              newTime.setHours(hour);
-                              setEventTime(newTime);
-                            }
-                          }}
-                          style={styles.dateTimeInput}
-                          keyboardType="numeric"
-                          maxLength={2}
-                        />
-                      </View>
-                      <View style={styles.dateTimeRow}>
-                        <ThemedText style={styles.dateTimeLabel}>Minute:</ThemedText>
-                        <TextInput
-                          value={eventTime.getMinutes().toString().padStart(2, '0')}
-                          onChangeText={(text) => {
-                            const minute = parseInt(text);
-                            if (minute >= 0 && minute <= 59) {
-                              const newTime = new Date(eventTime);
-                              newTime.setMinutes(minute);
-                              setEventTime(newTime);
-                            }
-                          }}
-                          style={styles.dateTimeInput}
-                          keyboardType="numeric"
-                          maxLength={2}
-                        />
-                      </View>
-                    </View>
-                    <View style={styles.modalButtons}>
-                      <ModernButton
-                        title="Cancel"
-                        onPress={() => setShowTimePicker(false)}
-                        variant="secondary"
-                        size="medium"
-                        style={styles.modalButton}
-                      />
-                      <ModernButton
-                        title="Done"
-                        onPress={() => setShowTimePicker(false)}
-                        variant="primary"
-                        size="medium"
-                        style={styles.modalButton}
-                      />
-                    </View>
-                  </View>
-                </View>
-              </Modal>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.inputContainer}>
-          <ThemedText style={styles.inputLabel}>Tags</ThemedText>
-          <TextInput
-            ref={tagsRef}
-            placeholder="Enter tags separated by commas (e.g., music, outdoor, free)"
-            value={eventTags}
-            onChangeText={setEventTags}
-            style={[styles.basicInput, styles.input]}
-            placeholderTextColor="#999"
-            returnKeyType="done"
-            blurOnSubmit={true}
-          />
-          <ThemedText style={styles.tagsHint}>
-            <IconSymbol name="info.circle" size={14} color="#FFA500" /> 
-            {' '}Separate multiple tags with commas
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+        <View>
+          <ThemedText style={styles.headerTitle} type="title">Create Event</ThemedText>
+          <ThemedText style={styles.headerSubtitle}>
+            Share your moment with the community
           </ThemedText>
         </View>
+        <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
+          <IconSymbol size={28} color={colors.primary} name="sparkles" />
+        </View>
+      </View>
 
-        <View style={styles.buttonContainer}>
-          <ModernButton
-            title={isLoading ? "Posting..." : "Post Event"}
-            onPress={handlePostEvent}
-            variant="primary"
-            size="large"
-            disabled={isLoading}
-            leftIcon={<IconSymbol name="plus.circle" size={20} color="white" />}
-            style={styles.postButton}
-          />
-        </View>
-      </ThemedView>
+      <View style={styles.contentContainer}>
+        {/* Form Section */}
+        <View style={styles.formSection}>
+          <View style={styles.sectionHeader}>
+            <IconSymbol name="doc.text.fill" size={20} color={colors.primary} />
+            <ThemedText style={[styles.sectionTitle, { fontFamily: Fonts.displayRegular }]}>
+              Event Details
+            </ThemedText>
+          </View>
 
-      <ThemedView style={styles.tipsContainer}>
-        <ThemedText type="subtitle" style={styles.tipsTitle}>Tips for Great Events</ThemedText>
-        <View style={styles.tipItem}>
-          <IconSymbol name="lightbulb" size={16} color="#FFA500" />
-          <ThemedText style={styles.tipText}>Use a clear, descriptive title</ThemedText>
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+              Event Title
+            </ThemedText>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                },
+              ]}
+              placeholder="Enter a catchy title..."
+              placeholderTextColor={colors.tabIconDefault}
+              value={eventTitle}
+              onChangeText={setEventTitle}
+              returnKeyType="next"
+              editable={true}
+              autoCapitalize="words"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+              Description
+            </ThemedText>
+            <TextInput
+              style={[
+                styles.input,
+                styles.textArea,
+                {
+                  color: colors.text,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                },
+              ]}
+              placeholder="Tell us about your event..."
+              placeholderTextColor={colors.tabIconDefault}
+              value={eventDescription}
+              onChangeText={setEventDescription}
+              multiline
+              numberOfLines={4}
+              editable={true}
+              autoCapitalize="sentences"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+              Location
+            </ThemedText>
+            <View style={styles.locationRow}>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.locationInput,
+                  {
+                    color: colors.text,
+                    borderColor: colors.border,
+                    backgroundColor: colors.card,
+                  },
+                ]}
+                placeholder={isGettingLocation ? 'Getting location...' : 'Where is it happening?'}
+                placeholderTextColor={colors.tabIconDefault}
+                value={eventLocation}
+                onChangeText={setEventLocation}
+                editable={!isGettingLocation}
+              />
+              <Pressable
+                onPress={getCurrentLocation}
+                disabled={isGettingLocation}
+                style={[
+                  styles.locationButton,
+                  {
+                    backgroundColor: colors.primary + '20',
+                    borderColor: colors.primary,
+                  },
+                ]}
+              >
+                <IconSymbol
+                  name={isGettingLocation ? 'arrow.clockwise' : 'location.circle.fill'}
+                  size={24}
+                  color={colors.primary}
+                />
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.dateTimeRow}>
+            <View style={styles.dateTimeItem}>
+              <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                Date
+              </ThemedText>
+              <Pressable
+                onPress={() => setShowDatePicker(true)}
+                style={[
+                  styles.dateTimeButton,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <IconSymbol name="calendar" size={20} color={colors.primary} />
+                <ThemedText style={[styles.dateTimeText, { fontFamily: Fonts.body }]}>
+                  {formatDate(eventDate)}
+                </ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={styles.dateTimeItem}>
+              <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                Time
+              </ThemedText>
+              <Pressable
+                onPress={() => setShowTimePicker(true)}
+                style={[
+                  styles.dateTimeButton,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <IconSymbol name="clock.fill" size={20} color={colors.primary} />
+                <ThemedText style={[styles.dateTimeText, { fontFamily: Fonts.body }]}>
+                  {formatTime(eventTime)}
+                </ThemedText>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+              Tags (Optional)
+            </ThemedText>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                },
+              ]}
+              placeholder="music, outdoor, free..."
+              placeholderTextColor={colors.tabIconDefault}
+              value={eventTags}
+              onChangeText={setEventTags}
+              returnKeyType="done"
+              editable={true}
+              autoCapitalize="none"
+            />
+          </View>
+
+          {/* Post Button */}
+          <View style={styles.postButtonContainer}>
+            <ModernButton
+              title={isLoading ? 'Posting...' : 'Post Event'}
+              onPress={handlePostEvent}
+              variant="primary"
+              size="large"
+              disabled={isLoading}
+              leftIcon={<IconSymbol name="paperplane.fill" size={20} color="white" />}
+              style={[styles.postButton, { backgroundColor: colors.primary }]}
+            />
+          </View>
         </View>
-        <View style={styles.tipItem}>
-          <IconSymbol name="location" size={16} color="#FFA500" />
-          <ThemedText style={styles.tipText}>Include specific location details</ThemedText>
+
+        {/* Tips Section */}
+        <View
+          style={[
+            styles.tipsCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.tipsHeader}>
+            <IconSymbol name="lightbulb.fill" size={24} color={colors.accent} />
+            <ThemedText style={[styles.tipsTitle, { fontFamily: Fonts.displayRegular }]}>
+              Pro Tips
+            </ThemedText>
+          </View>
+          <View style={styles.tipsList}>
+            {[
+              { icon: 'checkmark.circle.fill', text: 'Use a clear, descriptive title' },
+              { icon: 'location.fill', text: 'Include specific location details' },
+              { icon: 'clock.fill', text: 'Set accurate date and time' },
+              { icon: 'tag.fill', text: 'Add relevant tags for better discoverability' },
+            ].map((tip, index) => (
+              <View key={index} style={styles.tipItem}>
+                <IconSymbol name={tip.icon as any} size={16} color={colors.primary} />
+                <ThemedText style={[styles.tipText, { fontFamily: Fonts.body }]}>
+                  {tip.text}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
         </View>
-        <View style={styles.tipItem}>
-          <IconSymbol name="clock" size={16} color="#FFA500" />
-          <ThemedText style={styles.tipText}>Set accurate date and time</ThemedText>
-        </View>
-        <View style={styles.tipItem}>
-          <IconSymbol name="tag" size={16} color="#FFA500" />
-          <ThemedText style={styles.tipText}>Add relevant tags for better discoverability</ThemedText>
-        </View>
-        </ThemedView>
-        </ThemedView>
+      </View>
+
+      {/* Date Picker Modal */}
+      <Modal visible={showDatePicker} transparent animationType="fade">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowDatePicker(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <IconSymbol name="calendar" size={24} color={colors.primary} />
+              <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
+                Select Date
+              </ThemedText>
+            </View>
+
+            <View style={styles.datePickerContainer}>
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Month
+                </ThemedText>
+                <TextInput
+                  value={(eventDate.getMonth() + 1).toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const month = parseInt(text) - 1;
+                    if (month >= 0 && month <= 11) {
+                      const newDate = new Date(eventDate);
+                      newDate.setMonth(month);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Day
+                </ThemedText>
+                <TextInput
+                  value={eventDate.getDate().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const day = parseInt(text);
+                    if (day >= 1 && day <= 31) {
+                      const newDate = new Date(eventDate);
+                      newDate.setDate(day);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Year
+                </ThemedText>
+                <TextInput
+                  value={eventDate.getFullYear().toString()}
+                  onChangeText={(text) => {
+                    const year = parseInt(text);
+                    if (year >= new Date().getFullYear()) {
+                      const newDate = new Date(eventDate);
+                      newDate.setFullYear(year);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={4}
+                />
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <ModernButton
+                title="Cancel"
+                onPress={() => setShowDatePicker(false)}
+                variant="secondary"
+                size="medium"
+                style={styles.modalButton}
+              />
+              <ModernButton
+                title="Done"
+                onPress={() => setShowDatePicker(false)}
+                variant="primary"
+                size="medium"
+                style={[styles.modalButton, { backgroundColor: colors.primary }]}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Time Picker Modal */}
+      <Modal visible={showTimePicker} transparent animationType="fade">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowTimePicker(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <IconSymbol name="clock.fill" size={24} color={colors.primary} />
+              <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
+                Select Time
+              </ThemedText>
+            </View>
+
+            <View style={styles.datePickerContainer}>
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Hour
+                </ThemedText>
+                <TextInput
+                  value={eventTime.getHours().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const hour = parseInt(text);
+                    if (hour >= 0 && hour <= 23) {
+                      const newTime = new Date(eventTime);
+                      newTime.setHours(hour);
+                      setEventTime(newTime);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Minute
+                </ThemedText>
+                <TextInput
+                  value={eventTime.getMinutes().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const minute = parseInt(text);
+                    if (minute >= 0 && minute <= 59) {
+                      const newTime = new Date(eventTime);
+                      newTime.setMinutes(minute);
+                      setEventTime(newTime);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <ModernButton
+                title="Cancel"
+                onPress={() => setShowTimePicker(false)}
+                variant="secondary"
+                size="medium"
+                style={styles.modalButton}
+              />
+              <ModernButton
+                title="Done"
+                onPress={() => setShowTimePicker(false)}
+                variant="primary"
+                size="medium"
+                style={[styles.modalButton, { backgroundColor: colors.primary }]}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -489,179 +607,211 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+    paddingBottom: 40,
   },
   header: {
-    height: 200,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 60,
-  },
-  headerIcon: {
-    opacity: 0.9,
-  },
-  content: {
-    flex: 1,
     padding: 20,
+    paddingTop: 60,
+    borderBottomWidth: 1,
+  },
+  headerTitle: {
+    fontSize: 28,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    opacity: 0.6,
+    marginTop: 4,
+  },
+  iconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  contentContainer: {
+    paddingHorizontal: 24,
+    paddingTop: 24,
+    gap: 24,
+  },
+  formSection: {
     gap: 16,
   },
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 20,
-  },
-  userContainer: {
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 20,
-    backgroundColor: 'rgba(255, 107, 107, 0.1)',
-  },
-  userInfo: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  userEmail: {
-    fontSize: 14,
-    fontWeight: '500',
-    opacity: 0.8,
-  },
-  formContainer: {
-    gap: 16,
-    marginBottom: 20,
-  },
-  sectionTitle: {
     marginBottom: 8,
   },
-  inputContainer: {
-    gap: 8,
+  sectionTitle: {
+    fontSize: 24,
+  },
+  inputGroup: {
+    marginBottom: 20,
   },
   inputLabel: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 14,
+    marginBottom: 8,
   },
   input: {
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 107, 0.3)',
-    borderRadius: 8,
-  },
-  basicInput: {
-    padding: 12,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     fontSize: 16,
-    backgroundColor: 'transparent',
-    color: 'white',
+    minHeight: 52,
+    fontFamily: Fonts.body,
   },
   textArea: {
     minHeight: 100,
     textAlignVertical: 'top',
   },
-  row: {
+  locationRow: {
     flexDirection: 'row',
     gap: 12,
-  },
-  halfWidth: {
-    flex: 1,
-  },
-  buttonContainer: {
-    marginTop: 20,
-  },
-  postButton: {
-    backgroundColor: '#FF6B6B',
-  },
-  tipsContainer: {
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 165, 0, 0.1)',
-    gap: 12,
-  },
-  tipsTitle: {
-    color: '#FFA500',
-    marginBottom: 8,
-  },
-  tipItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  tipText: {
-    fontSize: 14,
-    opacity: 0.8,
-  },
-  locationContainer: {
-    flexDirection: 'row',
-    gap: 8,
     alignItems: 'center',
   },
   locationInput: {
     flex: 1,
   },
   locationButton: {
-    minWidth: 44,
-    height: 44,
-    paddingHorizontal: 12,
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
-  pickerButton: {
-    justifyContent: 'flex-start',
-    paddingHorizontal: 12,
-    height: 44,
+  dateTimeRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
-  picker: {
+  dateTimeItem: {
+    flex: 1,
+    gap: 8,
+  },
+  dateTimeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  dateTimeText: {
+    fontSize: 14,
+    flex: 1,
+  },
+  postButtonContainer: {
     marginTop: 8,
+  },
+  postButton: {
+    borderRadius: 12,
+  },
+  tipsCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 20,
+    gap: 16,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  tipsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  tipsTitle: {
+    fontSize: 20,
+  },
+  tipsList: {
+    gap: 12,
+  },
+  tipItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  tipText: {
+    fontSize: 14,
+    opacity: 0.8,
+    flex: 1,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 24,
   },
   modalContent: {
-    backgroundColor: 'white',
-    borderRadius: 16,
+    backgroundColor: '#1E293B',
+    borderRadius: 20,
     padding: 24,
-    width: '90%',
+    width: '100%',
     maxWidth: 400,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.3,
+        shadowRadius: 16,
+      },
+      android: {
+        elevation: 8,
+      },
+    }),
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 24,
   },
   modalTitle: {
-    textAlign: 'center',
-    marginBottom: 20,
-    color: '#FF6B6B',
+    fontSize: 22,
   },
-  dateTimeContainer: {
+  datePickerContainer: {
     gap: 16,
     marginBottom: 24,
   },
-  dateTimeRow: {
+  datePickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  dateTimeLabel: {
+  datePickerLabel: {
     fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
   },
-  dateTimeInput: {
-    borderWidth: 1,
-    borderColor: '#FF6B6B',
-    borderRadius: 8,
-    padding: 12,
+  datePickerInput: {
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     fontSize: 16,
     textAlign: 'center',
-    minWidth: 80,
-    color: '#333',
+    minWidth: 100,
+    fontFamily: Fonts.body,
   },
-  modalButtons: {
+  modalActions: {
     flexDirection: 'row',
     gap: 12,
   },
   modalButton: {
     flex: 1,
-  },
-  tagsHint: {
-    fontSize: 12,
-    marginTop: 4,
-    opacity: 0.7,
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });
