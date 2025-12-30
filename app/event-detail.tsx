@@ -18,7 +18,7 @@ import {
     useColorScheme,
     View
 } from 'react-native';
-import Animated, { FadeInDown, runOnJS, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 const { width, height } = Dimensions.get('window');
 
@@ -51,29 +51,12 @@ export default function EventDetailScreen() {
     const [newMessage, setNewMessage] = useState('');
     const chatScrollRef = useRef<ScrollView>(null);
 
-    // Exit animation
-    const closeProgress = useSharedValue(1);
 
-    const handleBack = () => {
-        closeProgress.value = withTiming(0, { duration: 300 }, (finished) => {
-            if (finished) {
-                runOnJS(router.back)();
-            }
-        });
-    };
-
-    const heroAnimatedStyle = useAnimatedStyle(() => ({
-        transform: [{ scale: closeProgress.value }],
-        opacity: closeProgress.value,
-    }));
-
-    const contentAnimatedStyle = useAnimatedStyle(() => ({
-        transform: [{ translateY: (1 - closeProgress.value) * 100 }],
-        opacity: closeProgress.value,
-    }));
 
     useEffect(() => {
         loadEventDetails();
+
+
     }, [params.eventId]);
 
     const loadEventDetails = async () => {
@@ -208,10 +191,7 @@ export default function EventDetailScreen() {
     return (
         <View style={[styles.container, { backgroundColor: colors.background }]}>
             {/* Hero Section with Navigation */}
-            <Animated.View
-                entering={ZoomIn.duration(400).springify()}
-                style={heroAnimatedStyle}
-            >
+            <Animated.View entering={ZoomIn.duration(400).springify()}>
                 <LinearGradient
                     colors={[colors.primary + '60', colors.secondary + '80', colors.accent + '60']}
                     start={{ x: 0, y: 0 }}
@@ -221,7 +201,7 @@ export default function EventDetailScreen() {
                     {/* Navigation Buttons */}
                     <View style={styles.heroNav}>
                         <Pressable
-                            onPress={handleBack}
+                            onPress={() => router.back()}
                             style={[styles.navButton, { backgroundColor: colors.background + '40' }]}
                         >
                             <IconSymbol name="chevron.left" size={24} color={colors.background} />
@@ -269,10 +249,7 @@ export default function EventDetailScreen() {
             </Animated.View>
 
             {/* Action Buttons Grid */}
-            <Animated.View
-                entering={FadeInDown.delay(200).springify()}
-                style={[styles.actionsGrid, contentAnimatedStyle]}
-            >
+            <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.actionsGrid}>
                 <Pressable
                     style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                     onPress={() => setActiveModal('about')}
@@ -317,10 +294,7 @@ export default function EventDetailScreen() {
             {/* Tags */}
             {
                 event.tags && event.tags.length > 0 && (
-                    <Animated.View
-                        entering={FadeInDown.delay(300).springify()}
-                        style={[styles.tagsSection, contentAnimatedStyle]}
-                    >
+                    <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.tagsSection}>
                         <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
@@ -339,10 +313,7 @@ export default function EventDetailScreen() {
             }
 
             {/* Join Button */}
-            <Animated.View
-                entering={FadeInDown.delay(400).springify()}
-                style={[styles.bottomBar, { backgroundColor: colors.background }, contentAnimatedStyle]}
-            >
+            <Animated.View entering={FadeInDown.delay(400).springify()} style={[styles.bottomBar, { backgroundColor: colors.background }]}>
                 <ModernButton
                     title={isAttending ? 'Leave Event' : 'Join Event'}
                     onPress={handleJoinLeave}

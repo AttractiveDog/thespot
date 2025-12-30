@@ -10,32 +10,33 @@ const tintColorDark = '#FFD700'; // Gold
 
 export const Colors = {
   light: {
-    text: '#2C3E50', // Dark Royal Blue/Grey
-    background: '#FDFBF7', // Ivory/Cream
+    text: '#1F2937', // Dark gray/black for high contrast
+    background: '#FFFFFF', // Pure White
     tint: tintColorLight,
-    icon: '#2C3E50',
-    tabIconDefault: '#8D6E63',
+    icon: '#4B5563', // Gray-600
+    tabIconDefault: '#9CA3AF',
     tabIconSelected: tintColorLight,
-    card: '#FFFFFF',
-    border: '#ECD9BA',
-    notification: '#701C1C', // Deep Red
-    primary: '#B8860B',
-    secondary: '#1E3A8A', // Royal Blue
-    accent: '#701C1C',
+    card: '#F9FAFB', // Very light gray for cards/sections
+    border: '#E5E7EB', // Light gray border
+    notification: '#DC2626', // Red
+    primary: '#B8860B', // Keep Gold branding
+    secondary: '#1E3A8A', // Keep Royal Blue
+    accent: '#DC2626',
   },
   dark: {
-    text: '#FDFBF7', // Ivory
-    background: '#0F172A', // Dark Royal Blue
-    tint: tintColorDark,
-    icon: '#94A3B8',
-    tabIconDefault: '#64748B',
-    tabIconSelected: tintColorDark,
-    card: '#1E293B',
-    border: '#334155',
-    notification: '#FF4500',
-    primary: '#FFD700',
-    secondary: '#60A5FA',
-    accent: '#FF4500',
+    // FORCE LIGHT THEME COLORS EVEN IN DARK MODE
+    text: '#1F2937',
+    background: '#FFFFFF',
+    tint: tintColorLight,
+    icon: '#4B5563',
+    tabIconDefault: '#9CA3AF',
+    tabIconSelected: tintColorLight,
+    card: '#F9FAFB',
+    border: '#E5E7EB',
+    notification: '#DC2626',
+    primary: '#B8860B',
+    secondary: '#1E3A8A',
+    accent: '#DC2626',
   },
 };
 

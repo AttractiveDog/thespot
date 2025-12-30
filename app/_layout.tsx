@@ -71,7 +71,7 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? MyDarkTheme : MyLightTheme}>
       <AuthProvider>
         <RootNavigator />
-        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
       </AuthProvider>
     </ThemeProvider>
   );
@@ -79,6 +79,7 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { user, loading } = useAuth();
+  const colorScheme = useColorScheme();
 
   useEffect(() => {
     if (!loading) {
@@ -94,6 +95,8 @@ function RootNavigator() {
 
   if (loading) return null;
 
+  const backgroundColor = colorScheme === 'dark' ? Colors.dark.background : Colors.light.background;
+
   if (!user || !user.profileCompleted) {
     return (
       <Stack>
@@ -102,9 +105,23 @@ function RootNavigator() {
     );
   }
   return (
-    <Stack>
+    <Stack
+      screenOptions={{
+        animation: 'fade',
+        animationDuration: 250,
+        contentStyle: { backgroundColor },
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="event-detail" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="event-detail"
+        options={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          animationDuration: 350,
+          contentStyle: { backgroundColor },
+        }}
+      />
       <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
     </Stack>
   );
