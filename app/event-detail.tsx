@@ -18,7 +18,7 @@ import {
     useColorScheme,
     View
 } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { FadeInDown, runOnJS, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 
 const { width, height } = Dimensions.get('window');
 
@@ -50,21 +50,30 @@ export default function EventDetailScreen() {
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
     const chatScrollRef = useRef<ScrollView>(null);
-    const [isClosing, setIsClosing] = useState(false);
+
+    // Exit animation
+    const closeProgress = useSharedValue(1);
 
     const handleBack = () => {
-        setIsClosing(true);
-        setTimeout(() => {
-            router.back();
-        }, 300);
+        closeProgress.value = withTiming(0, { duration: 300 }, (finished) => {
+            if (finished) {
+                runOnJS(router.back)();
+            }
+        });
     };
 
+    const heroAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: closeProgress.value }],
+        opacity: closeProgress.value,
+    }));
 
+    const contentAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ translateY: (1 - closeProgress.value) * 100 }],
+        opacity: closeProgress.value,
+    }));
 
     useEffect(() => {
         loadEventDetails();
-
-
     }, [params.eventId]);
 
     const loadEventDetails = async () => {
@@ -201,7 +210,7 @@ export default function EventDetailScreen() {
             {/* Hero Section with Navigation */}
             <Animated.View
                 entering={ZoomIn.duration(400).springify()}
-                exiting={ZoomOut.duration(300)}
+                style={heroAnimatedStyle}
             >
                 <LinearGradient
                     colors={[colors.primary + '60', colors.secondary + '80', colors.accent + '60']}
@@ -262,8 +271,7 @@ export default function EventDetailScreen() {
             {/* Action Buttons Grid */}
             <Animated.View
                 entering={FadeInDown.delay(200).springify()}
-                exiting={FadeOutDown.duration(200)}
-                style={styles.actionsGrid}
+                style={[styles.actionsGrid, contentAnimatedStyle]}
             >
                 <Pressable
                     style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
@@ -311,8 +319,7 @@ export default function EventDetailScreen() {
                 event.tags && event.tags.length > 0 && (
                     <Animated.View
                         entering={FadeInDown.delay(300).springify()}
-                        exiting={FadeOutDown.duration(150)}
-                        style={styles.tagsSection}
+                        style={[styles.tagsSection, contentAnimatedStyle]}
                     >
                         <ScrollView
                             horizontal
@@ -334,8 +341,7 @@ export default function EventDetailScreen() {
             {/* Join Button */}
             <Animated.View
                 entering={FadeInDown.delay(400).springify()}
-                exiting={FadeOutDown.duration(100)}
-                style={[styles.bottomBar, { backgroundColor: colors.background }]}
+                style={[styles.bottomBar, { backgroundColor: colors.background }, contentAnimatedStyle]}
             >
                 <ModernButton
                     title={isAttending ? 'Leave Event' : 'Join Event'}
