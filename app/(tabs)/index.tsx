@@ -5,6 +5,7 @@ import { ModernInput } from '@/components/ui/modern-input';
 import { Colors } from '@/constants/theme';
 import { Event, getEvents } from '@/lib/api';
 import * as Location from 'expo-location';
+import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +20,7 @@ import {
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function HomeScreen() {
+  const router = useRouter();
   const colorScheme = useColorScheme() ?? 'light';
   const isDark = colorScheme === 'dark';
   const colors = Colors[colorScheme];
@@ -213,7 +215,7 @@ export default function HomeScreen() {
           </View>
         ) : (
           events.map((event) => (
-            <EventCard key={event.id} event={event} colors={colors} />
+            <EventCard key={event.id} event={event} colors={colors} router={router} />
           ))
         )}
       </ScrollView>
@@ -324,14 +326,18 @@ export default function HomeScreen() {
   );
 }
 
-function EventCard({ event, colors }: { event: Event; colors: any }) {
+function EventCard({ event, colors, router }: { event: Event; colors: any; router: any }) {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   return (
-    <TouchableOpacity style={[styles.eventCard, { backgroundColor: colors.card, shadowColor: colors.text }]}>
+    <TouchableOpacity
+      style={[styles.eventCard, { backgroundColor: colors.card, shadowColor: colors.text }]}
+      onPress={() => router.push({ pathname: '/event-detail', params: { eventId: event.id } })}
+      activeOpacity={0.7}
+    >
       <View style={styles.eventHeader}>
         <View style={styles.eventHeaderLeft}>
           <ThemedText style={styles.eventTitle} numberOfLines={1} type="defaultSemiBold">

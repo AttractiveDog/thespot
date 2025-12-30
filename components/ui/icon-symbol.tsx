@@ -16,7 +16,7 @@ type IconSymbolName = keyof typeof MAPPING;
 const MAPPING = {
   // Existing
   'house.fill': 'home',
-  'paperplane.fill': 'email', // Changed mapping to 'email' which fits login context better, or keep 'send' if preferred. Let's trust user intent, but for login/email input 'email' (Material: email) is better than 'send'. Actually, let's just stick to 'send' if it was there or change if needed. 'email' is 'email'.
+  'paperplane.fill': 'send',
   'lock.fill': 'lock',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
@@ -30,17 +30,28 @@ const MAPPING = {
   'location.fill': 'place',
   'location': 'place',
   'person.2.fill': 'group',
+  'person.2': 'group',
   'sparkles': 'auto-awesome',
   'person.circle.fill': 'account-circle',
   'clock': 'schedule',
+  'clock.fill': 'schedule',
   'info.circle': 'info',
   'plus.circle': 'add-circle',
   'lightbulb': 'lightbulb',
+  'lightbulb.fill': 'lightbulb',
   'tag': 'label',
+  'tag.fill': 'label',
   'gear': 'settings',
   'bell': 'notifications',
   'questionmark.circle': 'help-outline',
   'rectangle.portrait.and.arrow.right': 'exit-to-app',
+
+  // Event detail screen icons
+  'chevron.left': 'chevron-left',
+  'square.and.arrow.up': 'share',
+  'doc.text.fill': 'description',
+  'message.fill': 'message',
+  'xmark': 'close',
 } as IconMapping;
 
 /**

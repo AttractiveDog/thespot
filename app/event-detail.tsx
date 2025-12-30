@@ -1,25 +1,26 @@
 import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
-import { ModernInput } from '@/components/ui/modern-input';
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 import { Event, getEvent, joinEvent, leaveEvent } from '@/lib/api';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
-    Animated,
     Dimensions,
-    KeyboardAvoidingView,
+    Modal,
     Platform,
+    Pressable,
     ScrollView,
     StyleSheet,
-    TouchableOpacity,
+    TextInput,
     useColorScheme,
     View
 } from 'react-native';
+import Animated, { FadeInDown, FadeOutDown, ZoomIn, ZoomOut } from 'react-native-reanimated';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 interface ChatMessage {
     id: string;
@@ -27,13 +28,15 @@ interface ChatMessage {
     username: string;
     message: string;
     timestamp: Date;
+    isOwn?: boolean;
 }
+
+type ModalType = 'about' | 'chat' | 'attendees' | null;
 
 export default function EventDetailScreen() {
     const params = useLocalSearchParams();
     const router = useRouter();
-    const colorScheme = useColorScheme() ?? 'light';
-    const isDark = colorScheme === 'dark';
+    const colorScheme = useColorScheme() ?? 'dark';
     const colors = Colors[colorScheme];
 
     const [event, setEvent] = useState<Event | null>(null);
@@ -41,33 +44,27 @@ export default function EventDetailScreen() {
     const [error, setError] = useState<string | null>(null);
     const [isAttending, setIsAttending] = useState(false);
     const [attendeesCount, setAttendeesCount] = useState(0);
+    const [activeModal, setActiveModal] = useState<ModalType>(null);
 
     // Chat state
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
-    const scrollViewRef = useRef<ScrollView>(null);
+    const chatScrollRef = useRef<ScrollView>(null);
+    const [isClosing, setIsClosing] = useState(false);
 
-    // Animation values
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideAnim = useRef(new Animated.Value(50)).current;
+    const handleBack = () => {
+        setIsClosing(true);
+        setTimeout(() => {
+            router.back();
+        }, 300);
+    };
+
+
 
     useEffect(() => {
         loadEventDetails();
 
-        // Entrance animations
-        Animated.parallel([
-            Animated.timing(fadeAnim, {
-                toValue: 1,
-                duration: 600,
-                useNativeDriver: true,
-            }),
-            Animated.spring(slideAnim, {
-                toValue: 0,
-                tension: 50,
-                friction: 7,
-                useNativeDriver: true,
-            }),
-        ]).start();
+
     }, [params.eventId]);
 
     const loadEventDetails = async () => {
@@ -77,28 +74,31 @@ export default function EventDetailScreen() {
             setEvent(response.event);
             setAttendeesCount(response.event.attendees?.length || 0);
 
-            // Mock chat messages for demo
+            // Mock chat messages
             setChatMessages([
                 {
                     id: '1',
                     userId: '1',
-                    username: 'Sarah',
-                    message: 'Looking forward to this event!',
-                    timestamp: new Date(Date.now() - 3600000),
+                    username: 'Sarah Chen',
+                    message: 'Super excited for this! 🎉',
+                    timestamp: new Date(Date.now() - 7200000),
+                    isOwn: false,
                 },
                 {
                     id: '2',
                     userId: '2',
-                    username: 'Mike',
-                    message: 'Same here! Should be fun 🎉',
-                    timestamp: new Date(Date.now() - 1800000),
+                    username: 'Mike Rodriguez',
+                    message: 'Anyone carpooling from downtown?',
+                    timestamp: new Date(Date.now() - 3600000),
+                    isOwn: false,
                 },
                 {
                     id: '3',
-                    userId: '3',
-                    username: 'Alex',
-                    message: 'Anyone bringing snacks?',
-                    timestamp: new Date(Date.now() - 900000),
+                    userId: 'current',
+                    username: 'You',
+                    message: 'Looking forward to it!',
+                    timestamp: new Date(Date.now() - 1800000),
+                    isOwn: true,
                 },
             ]);
 
@@ -115,7 +115,6 @@ export default function EventDetailScreen() {
         if (!event) return;
 
         try {
-            // TODO: Get actual token from auth context
             const token = 'mock-token';
 
             if (isAttending) {
@@ -129,7 +128,6 @@ export default function EventDetailScreen() {
             }
         } catch (err: any) {
             console.error('Error joining/leaving event:', err);
-            // Handle error - show toast/alert
         }
     };
 
@@ -138,18 +136,18 @@ export default function EventDetailScreen() {
 
         const message: ChatMessage = {
             id: Date.now().toString(),
-            userId: 'current-user',
+            userId: 'current',
             username: 'You',
             message: newMessage.trim(),
             timestamp: new Date(),
+            isOwn: true,
         };
 
         setChatMessages([...chatMessages, message]);
         setNewMessage('');
 
-        // Scroll to bottom
         setTimeout(() => {
-            scrollViewRef.current?.scrollToEnd({ animated: true });
+            chatScrollRef.current?.scrollToEnd({ animated: true });
         }, 100);
     };
 
@@ -159,7 +157,6 @@ export default function EventDetailScreen() {
             weekday: 'long',
             month: 'long',
             day: 'numeric',
-            year: 'numeric'
         });
     };
 
@@ -169,9 +166,9 @@ export default function EventDetailScreen() {
         const minutes = Math.floor(diff / 60000);
         const hours = Math.floor(minutes / 60);
 
-        if (minutes < 1) return 'Just now';
-        if (minutes < 60) return `${minutes}m ago`;
-        if (hours < 24) return `${hours}h ago`;
+        if (minutes < 1) return 'now';
+        if (minutes < 60) return `${minutes}m`;
+        if (hours < 24) return `${hours}h`;
         return date.toLocaleDateString();
     };
 
@@ -180,7 +177,6 @@ export default function EventDetailScreen() {
             <View style={[styles.container, { backgroundColor: colors.background }]}>
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color={colors.primary} />
-                    <ThemedText style={styles.loadingText}>Loading event details...</ThemedText>
                 </View>
             </View>
         );
@@ -194,315 +190,377 @@ export default function EventDetailScreen() {
                     <ThemedText style={[styles.errorText, { color: colors.notification }]}>
                         {error || 'Event not found'}
                     </ThemedText>
-                    <ModernButton title="Go Back" onPress={() => router.back()} style={styles.backButton} />
+                    <ModernButton title="Go Back" onPress={() => router.back()} />
                 </View>
             </View>
         );
     }
 
     return (
-        <KeyboardAvoidingView
-            style={[styles.container, { backgroundColor: colors.background }]}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-            {/* Header */}
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+            {/* Hero Section with Navigation */}
             <Animated.View
-                style={[
-                    styles.header,
-                    {
-                        backgroundColor: colors.card,
-                        borderBottomColor: colors.border,
-                        opacity: fadeAnim,
-                    }
-                ]}
+                entering={ZoomIn.duration(400).springify()}
+                exiting={ZoomOut.duration(300)}
             >
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <IconSymbol name="chevron.left" size={24} color={colors.text} />
-                </TouchableOpacity>
-                <ThemedText style={styles.headerTitle} type="defaultSemiBold">Event Details</ThemedText>
-                <TouchableOpacity style={styles.shareButton}>
-                    <IconSymbol name="square.and.arrow.up" size={24} color={colors.text} />
-                </TouchableOpacity>
-            </Animated.View>
-
-            <ScrollView
-                style={styles.scrollView}
-                contentContainerStyle={styles.scrollContent}
-                showsVerticalScrollIndicator={false}
-            >
-                {/* Hero Section */}
-                <Animated.View
-                    style={[
-                        styles.heroSection,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideAnim }],
-                        }
-                    ]}
+                <LinearGradient
+                    colors={[colors.primary + '60', colors.secondary + '80', colors.accent + '60']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.heroGradient}
                 >
-                    <View style={[styles.heroGradient, { backgroundColor: colors.primary }]}>
-                        <View style={styles.heroContent}>
-                            <ThemedText style={[styles.eventTitle, { color: colors.background }]} type="title">
-                                {event.title}
-                            </ThemedText>
-                            <View style={styles.heroMeta}>
-                                <View style={[styles.statusBadge, { backgroundColor: colors.background }]}>
-                                    <ThemedText style={[styles.statusText, { color: colors.primary }]}>
-                                        {event.status}
-                                    </ThemedText>
-                                </View>
-                                {event.distance !== undefined && (
-                                    <View style={[styles.distanceBadge, { backgroundColor: colors.background }]}>
-                                        <IconSymbol name="location.fill" size={14} color={colors.primary} />
-                                        <ThemedText style={[styles.distanceText, { color: colors.primary }]}>
-                                            {event.distance}km away
-                                        </ThemedText>
-                                    </View>
-                                )}
+                    {/* Navigation Buttons */}
+                    <View style={styles.heroNav}>
+                        <Pressable
+                            onPress={handleBack}
+                            style={[styles.navButton, { backgroundColor: colors.background + '40' }]}
+                        >
+                            <IconSymbol name="chevron.left" size={24} color={colors.background} />
+                        </Pressable>
+                        <Pressable
+                            style={[styles.navButton, { backgroundColor: colors.background + '40' }]}
+                        >
+                            <IconSymbol name="square.and.arrow.up" size={22} color={colors.background} />
+                        </Pressable>
+                    </View>
+
+                    <View style={styles.heroContent}>
+                        <ThemedText style={[styles.eventTitle, { color: colors.background, fontFamily: Fonts.display }]}>
+                            {event.title}
+                        </ThemedText>
+
+                        <View style={styles.heroBadges}>
+                            <View style={[styles.badge, { backgroundColor: colors.background + 'E6' }]}>
+                                <IconSymbol name="calendar" size={16} color={colors.primary} />
+                                <ThemedText style={[styles.badgeText, { color: colors.primary, fontFamily: Fonts.bodyBold }]}>
+                                    {formatDate(event.date)}
+                                </ThemedText>
+                            </View>
+                            <View style={[styles.badge, { backgroundColor: colors.background + 'E6' }]}>
+                                <IconSymbol name="clock.fill" size={16} color={colors.secondary} />
+                                <ThemedText style={[styles.badgeText, { color: colors.secondary, fontFamily: Fonts.bodyBold }]}>
+                                    {event.time}
+                                </ThemedText>
                             </View>
                         </View>
-                    </View>
-                </Animated.View>
 
-                {/* Event Info Cards */}
-                <Animated.View
-                    style={[
-                        styles.infoSection,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ translateY: slideAnim }],
-                        }
-                    ]}
-                >
-                    {/* Date & Time Card */}
-                    <View style={[styles.infoCard, { backgroundColor: colors.card, shadowColor: colors.text }]}>
-                        <View style={[styles.infoIconContainer, { backgroundColor: colors.primary }]}>
-                            <IconSymbol name="calendar" size={24} color={colors.background} />
-                        </View>
-                        <View style={styles.infoContent}>
-                            <ThemedText style={styles.infoLabel}>Date & Time</ThemedText>
-                            <ThemedText style={styles.infoValue} type="defaultSemiBold">
-                                {formatDate(event.date)}
-                            </ThemedText>
-                            <ThemedText style={[styles.infoSubtext, { color: colors.secondary }]}>
-                                {event.time}
-                            </ThemedText>
-                        </View>
-                    </View>
-
-                    {/* Location Card */}
-                    <View style={[styles.infoCard, { backgroundColor: colors.card, shadowColor: colors.text }]}>
-                        <View style={[styles.infoIconContainer, { backgroundColor: colors.secondary }]}>
-                            <IconSymbol name="location.fill" size={24} color={colors.background} />
-                        </View>
-                        <View style={styles.infoContent}>
-                            <ThemedText style={styles.infoLabel}>Location</ThemedText>
-                            <ThemedText style={styles.infoValue} type="defaultSemiBold" numberOfLines={2}>
+                        <View style={[styles.locationBadge, { backgroundColor: colors.background + 'E6' }]}>
+                            <IconSymbol name="location.fill" size={18} color={colors.accent} />
+                            <ThemedText style={[styles.locationText, { color: colors.text, fontFamily: Fonts.body }]} numberOfLines={1}>
                                 {event.location}
                             </ThemedText>
-                            <TouchableOpacity>
-                                <ThemedText style={[styles.infoLink, { color: colors.primary }]}>
-                                    View on map →
+                            {event.distance !== undefined && (
+                                <ThemedText style={[styles.distanceText, { color: colors.icon, fontFamily: Fonts.body }]}>
+                                    • {event.distance}km
                                 </ThemedText>
-                            </TouchableOpacity>
+                            )}
                         </View>
                     </View>
+                </LinearGradient>
+            </Animated.View>
 
-                    {/* Attendees Card */}
-                    <View style={[styles.infoCard, { backgroundColor: colors.card, shadowColor: colors.text }]}>
-                        <View style={[styles.infoIconContainer, { backgroundColor: colors.accent }]}>
-                            <IconSymbol name="person.2.fill" size={24} color={colors.background} />
-                        </View>
-                        <View style={styles.infoContent}>
-                            <ThemedText style={styles.infoLabel}>Attendees</ThemedText>
-                            <ThemedText style={styles.infoValue} type="defaultSemiBold">
-                                {attendeesCount}
-                                {event.maxAttendees ? `/${event.maxAttendees}` : ''} people
-                            </ThemedText>
-                            <ThemedText style={[styles.infoSubtext, { color: colors.icon }]}>
-                                {isAttending ? 'You are attending' : 'Join to see attendees'}
-                            </ThemedText>
-                        </View>
-                    </View>
-                </Animated.View>
-
-                {/* Description */}
-                <Animated.View
-                    style={[
-                        styles.section,
-                        {
-                            opacity: fadeAnim,
-                        }
-                    ]}
+            {/* Action Buttons Grid */}
+            <Animated.View
+                entering={FadeInDown.delay(200).springify()}
+                exiting={FadeOutDown.duration(200)}
+                style={styles.actionsGrid}
+            >
+                <Pressable
+                    style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    onPress={() => setActiveModal('about')}
                 >
-                    <ThemedText style={styles.sectionTitle} type="defaultSemiBold">About this event</ThemedText>
-                    <View style={[styles.descriptionCard, { backgroundColor: colors.card }]}>
-                        <ThemedText style={styles.description}>{event.description}</ThemedText>
+                    <View style={[styles.actionIcon, { backgroundColor: colors.primary + '20' }]}>
+                        <IconSymbol name="doc.text.fill" size={24} color={colors.primary} />
                     </View>
-                </Animated.View>
+                    <ThemedText style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}>About</ThemedText>
+                    <ThemedText style={[styles.actionSubtitle, { color: colors.icon, fontFamily: Fonts.body }]}>
+                        Event details
+                    </ThemedText>
+                </Pressable>
 
-                {/* Tags */}
-                {event.tags && event.tags.length > 0 && (
+                <Pressable
+                    style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    onPress={() => setActiveModal('chat')}
+                >
+                    <View style={[styles.actionIcon, { backgroundColor: colors.secondary + '20' }]}>
+                        <IconSymbol name="message.fill" size={24} color={colors.secondary} />
+                        <View style={[styles.liveDot, { backgroundColor: colors.accent }]} />
+                    </View>
+                    <ThemedText style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}>Live Chat</ThemedText>
+                    <ThemedText style={[styles.actionSubtitle, { color: colors.icon, fontFamily: Fonts.body }]}>
+                        {chatMessages.length} messages
+                    </ThemedText>
+                </Pressable>
+
+                <Pressable
+                    style={[styles.actionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    onPress={() => setActiveModal('attendees')}
+                >
+                    <View style={[styles.actionIcon, { backgroundColor: colors.accent + '20' }]}>
+                        <IconSymbol name="person.2.fill" size={24} color={colors.accent} />
+                    </View>
+                    <ThemedText style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}>Attendees</ThemedText>
+                    <ThemedText style={[styles.actionSubtitle, { color: colors.icon, fontFamily: Fonts.body }]}>
+                        {attendeesCount} {attendeesCount === 1 ? 'person' : 'people'}
+                    </ThemedText>
+                </Pressable>
+            </Animated.View>
+
+            {/* Tags */}
+            {
+                event.tags && event.tags.length > 0 && (
                     <Animated.View
-                        style={[
-                            styles.section,
-                            {
-                                opacity: fadeAnim,
-                            }
-                        ]}
+                        entering={FadeInDown.delay(300).springify()}
+                        exiting={FadeOutDown.duration(150)}
+                        style={styles.tagsSection}
                     >
-                        <ThemedText style={styles.sectionTitle} type="defaultSemiBold">Tags</ThemedText>
-                        <View style={styles.tagsContainer}>
-                            {event.tags.map((tag, index) => (
-                                <View key={index} style={[styles.tag, { backgroundColor: colors.primary }]}>
-                                    <ThemedText style={[styles.tagText, { color: colors.background }]}>
-                                        {tag}
-                                    </ThemedText>
-                                </View>
-                            ))}
-                        </View>
-                    </Animated.View>
-                )}
-
-                {/* Organizer */}
-                <Animated.View
-                    style={[
-                        styles.section,
-                        {
-                            opacity: fadeAnim,
-                        }
-                    ]}
-                >
-                    <ThemedText style={styles.sectionTitle} type="defaultSemiBold">Organized by</ThemedText>
-                    <View style={[styles.organizerCard, { backgroundColor: colors.card }]}>
-                        <View style={[styles.organizerAvatar, { backgroundColor: colors.primary }]}>
-                            <ThemedText style={[styles.organizerInitial, { color: colors.background }]}>
-                                {event.createdBy.displayName?.[0] || event.createdBy.username[0]}
-                            </ThemedText>
-                        </View>
-                        <View style={styles.organizerInfo}>
-                            <ThemedText style={styles.organizerName} type="defaultSemiBold">
-                                {event.createdBy.displayName || event.createdBy.username}
-                            </ThemedText>
-                            <ThemedText style={[styles.organizerUsername, { color: colors.icon }]}>
-                                @{event.createdBy.username}
-                            </ThemedText>
-                        </View>
-                        <TouchableOpacity style={[styles.messageButton, { backgroundColor: colors.background }]}>
-                            <IconSymbol name="message.fill" size={20} color={colors.primary} />
-                        </TouchableOpacity>
-                    </View>
-                </Animated.View>
-
-                {/* Live Chat Section */}
-                <Animated.View
-                    style={[
-                        styles.section,
-                        {
-                            opacity: fadeAnim,
-                        }
-                    ]}
-                >
-                    <ThemedText style={styles.sectionTitle} type="defaultSemiBold">Live Chat</ThemedText>
-                    <View style={[styles.chatContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
                         <ScrollView
-                            ref={scrollViewRef}
-                            style={styles.chatMessages}
-                            contentContainerStyle={styles.chatMessagesContent}
-                            showsVerticalScrollIndicator={false}
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.tagsContainer}
                         >
-                            {chatMessages.map((msg) => (
-                                <View
-                                    key={msg.id}
-                                    style={[
-                                        styles.chatMessage,
-                                        msg.username === 'You' && styles.chatMessageOwn,
-                                    ]}
-                                >
-                                    <View style={[
-                                        styles.chatBubble,
-                                        { backgroundColor: msg.username === 'You' ? colors.primary : colors.background },
-                                    ]}>
-                                        <ThemedText
-                                            style={[
-                                                styles.chatUsername,
-                                                { color: msg.username === 'You' ? colors.background : colors.primary }
-                                            ]}
-                                            type="defaultSemiBold"
-                                        >
-                                            {msg.username}
-                                        </ThemedText>
-                                        <ThemedText
-                                            style={[
-                                                styles.chatText,
-                                                { color: msg.username === 'You' ? colors.background : colors.text }
-                                            ]}
-                                        >
-                                            {msg.message}
-                                        </ThemedText>
-                                        <ThemedText
-                                            style={[
-                                                styles.chatTime,
-                                                { color: msg.username === 'You' ? colors.background : colors.icon }
-                                            ]}
-                                        >
-                                            {formatMessageTime(msg.timestamp)}
-                                        </ThemedText>
-                                    </View>
+                            {event.tags.map((tag, index) => (
+                                <View key={index} style={[styles.tag, { backgroundColor: colors.primary + '15', borderColor: colors.primary + '30' }]}>
+                                    <ThemedText style={[styles.tagText, { color: colors.primary, fontFamily: Fonts.bodyBold }]}>
+                                        #{tag}
+                                    </ThemedText>
                                 </View>
                             ))}
                         </ScrollView>
+                    </Animated.View>
+                )
+            }
 
-                        <View style={[styles.chatInputContainer, { borderTopColor: colors.border }]}>
-                            <ModernInput
-                                placeholder="Type a message..."
-                                value={newMessage}
-                                onChangeText={setNewMessage}
-                                style={styles.chatInput}
-                                onSubmitEditing={handleSendMessage}
-                                returnKeyType="send"
-                            />
-                            <TouchableOpacity
-                                style={[
-                                    styles.sendButton,
-                                    { backgroundColor: newMessage.trim() ? colors.primary : colors.background }
-                                ]}
-                                onPress={handleSendMessage}
-                                disabled={!newMessage.trim()}
-                            >
-                                <IconSymbol
-                                    name="paperplane.fill"
-                                    size={20}
-                                    color={newMessage.trim() ? colors.background : colors.icon}
-                                />
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-                </Animated.View>
-
-                {/* Bottom Spacing */}
-                <View style={{ height: 100 }} />
-            </ScrollView>
-
-            {/* Fixed Bottom Action Button */}
+            {/* Join Button */}
             <Animated.View
-                style={[
-                    styles.bottomAction,
-                    {
-                        backgroundColor: colors.card,
-                        borderTopColor: colors.border,
-                        opacity: fadeAnim,
-                    }
-                ]}
+                entering={FadeInDown.delay(400).springify()}
+                exiting={FadeOutDown.duration(100)}
+                style={[styles.bottomBar, { backgroundColor: colors.background }]}
             >
                 <ModernButton
                     title={isAttending ? 'Leave Event' : 'Join Event'}
                     onPress={handleJoinLeave}
                     variant={isAttending ? 'outline' : 'primary'}
-                    style={styles.actionButton}
+                    size="large"
+                    style={styles.joinButton}
                 />
             </Animated.View>
-        </KeyboardAvoidingView>
+
+            {/* About Modal */}
+            <Modal
+                visible={activeModal === 'about'}
+                animationType="slide"
+                presentationStyle="pageSheet"
+                onRequestClose={() => setActiveModal(null)}
+            >
+                <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                        <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.display }]}>About Event</ThemedText>
+                        <Pressable onPress={() => setActiveModal(null)} style={styles.closeButton}>
+                            <IconSymbol name="xmark.circle.fill" size={28} color={colors.icon} />
+                        </Pressable>
+                    </View>
+
+                    <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
+                        <ThemedText style={[styles.modalDescription, { fontFamily: Fonts.body }]}>
+                            {event.description}
+                        </ThemedText>
+
+                        <View style={styles.modalSection}>
+                            <ThemedText style={[styles.modalSectionTitle, { fontFamily: Fonts.displayRegular }]}>
+                                Organizer
+                            </ThemedText>
+                            <View style={[styles.organizerCard, { backgroundColor: colors.card }]}>
+                                <View style={[styles.organizerAvatar, { backgroundColor: colors.primary }]}>
+                                    <ThemedText style={[styles.organizerInitial, { color: colors.background, fontFamily: Fonts.display }]}>
+                                        {event.createdBy.displayName?.[0] || event.createdBy.username[0]}
+                                    </ThemedText>
+                                </View>
+                                <View style={styles.organizerInfo}>
+                                    <ThemedText style={[styles.organizerName, { fontFamily: Fonts.bodyBold }]}>
+                                        {event.createdBy.displayName || event.createdBy.username}
+                                    </ThemedText>
+                                    <ThemedText style={[styles.organizerUsername, { color: colors.icon, fontFamily: Fonts.body }]}>
+                                        @{event.createdBy.username}
+                                    </ThemedText>
+                                </View>
+                                <Pressable style={[styles.messageButton, { backgroundColor: colors.primary + '20' }]}>
+                                    <IconSymbol name="message.fill" size={20} color={colors.primary} />
+                                </Pressable>
+                            </View>
+                        </View>
+                    </ScrollView>
+                </View>
+            </Modal>
+
+            {/* Chat Modal */}
+            <Modal
+                visible={activeModal === 'chat'}
+                animationType="slide"
+                presentationStyle="pageSheet"
+                onRequestClose={() => setActiveModal(null)}
+            >
+                <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                        <View style={styles.chatHeaderLeft}>
+                            <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.display }]}>Live Chat</ThemedText>
+                            <View style={[styles.liveBadge, { backgroundColor: colors.accent + '20' }]}>
+                                <View style={[styles.liveDotLarge, { backgroundColor: colors.accent }]} />
+                                <ThemedText style={[styles.liveText, { color: colors.accent, fontFamily: Fonts.bodyBold }]}>
+                                    LIVE
+                                </ThemedText>
+                            </View>
+                        </View>
+                        <Pressable onPress={() => setActiveModal(null)} style={styles.closeButton}>
+                            <IconSymbol name="xmark.circle.fill" size={28} color={colors.icon} />
+                        </Pressable>
+                    </View>
+
+                    <ScrollView
+                        ref={chatScrollRef}
+                        style={styles.chatMessages}
+                        contentContainerStyle={styles.chatMessagesContent}
+                        showsVerticalScrollIndicator={false}
+                    >
+                        {chatMessages.map((msg) => (
+                            <View
+                                key={msg.id}
+                                style={[
+                                    styles.messageWrapper,
+                                    msg.isOwn && styles.messageWrapperOwn,
+                                ]}
+                            >
+                                <View style={[
+                                    styles.messageBubble,
+                                    msg.isOwn
+                                        ? { backgroundColor: colors.primary }
+                                        : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
+                                ]}>
+                                    <ThemedText
+                                        style={[
+                                            styles.messageUsername,
+                                            {
+                                                color: msg.isOwn ? colors.background : colors.primary,
+                                                fontFamily: Fonts.bodyBold
+                                            }
+                                        ]}
+                                    >
+                                        {msg.username}
+                                    </ThemedText>
+                                    <ThemedText
+                                        style={[
+                                            styles.messageText,
+                                            {
+                                                color: msg.isOwn ? colors.background : colors.text,
+                                                fontFamily: Fonts.body
+                                            }
+                                        ]}
+                                    >
+                                        {msg.message}
+                                    </ThemedText>
+                                    <ThemedText
+                                        style={[
+                                            styles.messageTime,
+                                            {
+                                                color: msg.isOwn ? colors.background + 'CC' : colors.icon,
+                                                fontFamily: Fonts.body
+                                            }
+                                        ]}
+                                    >
+                                        {formatMessageTime(msg.timestamp)}
+                                    </ThemedText>
+                                </View>
+                            </View>
+                        ))}
+                    </ScrollView>
+
+                    <View style={[styles.chatInputContainer, { borderTopColor: colors.border, backgroundColor: colors.card }]}>
+                        <TextInput
+                            style={[
+                                styles.chatInput,
+                                {
+                                    color: colors.text,
+                                    backgroundColor: colors.background,
+                                    fontFamily: Fonts.body,
+                                }
+                            ]}
+                            placeholder="Type a message..."
+                            placeholderTextColor={colors.icon}
+                            value={newMessage}
+                            onChangeText={setNewMessage}
+                            onSubmitEditing={handleSendMessage}
+                            returnKeyType="send"
+                            multiline
+                            maxLength={500}
+                        />
+                        <Pressable
+                            style={[
+                                styles.sendButton,
+                                { backgroundColor: newMessage.trim() ? colors.primary : colors.background }
+                            ]}
+                            onPress={handleSendMessage}
+                            disabled={!newMessage.trim()}
+                        >
+                            <IconSymbol
+                                name="paperplane.fill"
+                                size={18}
+                                color={newMessage.trim() ? colors.background : colors.icon}
+                            />
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* Attendees Modal */}
+            <Modal
+                visible={activeModal === 'attendees'}
+                animationType="slide"
+                presentationStyle="pageSheet"
+                onRequestClose={() => setActiveModal(null)}
+            >
+                <View style={[styles.modalContainer, { backgroundColor: colors.background }]}>
+                    <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                        <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.display }]}>
+                            Attendees ({attendeesCount})
+                        </ThemedText>
+                        <Pressable onPress={() => setActiveModal(null)} style={styles.closeButton}>
+                            <IconSymbol name="xmark.circle.fill" size={28} color={colors.icon} />
+                        </Pressable>
+                    </View>
+
+                    <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
+                        {event.attendees && event.attendees.length > 0 ? (
+                            event.attendees.map((attendee: any, index: number) => (
+                                <View key={index} style={[styles.attendeeCard, { backgroundColor: colors.card }]}>
+                                    <View style={[styles.attendeeAvatar, { backgroundColor: colors.primary }]}>
+                                        <ThemedText style={[styles.attendeeInitial, { color: colors.background, fontFamily: Fonts.bodyBold }]}>
+                                            {attendee.displayName?.[0] || attendee.username?.[0] || 'A'}
+                                        </ThemedText>
+                                    </View>
+                                    <View style={styles.attendeeInfo}>
+                                        <ThemedText style={[styles.attendeeName, { fontFamily: Fonts.bodyBold }]}>
+                                            {attendee.displayName || attendee.username || 'Anonymous'}
+                                        </ThemedText>
+                                        {attendee.username && (
+                                            <ThemedText style={[styles.attendeeUsername, { color: colors.icon, fontFamily: Fonts.body }]}>
+                                                @{attendee.username}
+                                            </ThemedText>
+                                        )}
+                                    </View>
+                                </View>
+                            ))
+                        ) : (
+                            <View style={styles.emptyState}>
+                                <IconSymbol name="person.2" size={48} color={colors.icon} />
+                                <ThemedText style={[styles.emptyText, { color: colors.icon, fontFamily: Fonts.body }]}>
+                                    No attendees yet
+                                </ThemedText>
+                            </View>
+                        )}
+                    </ScrollView>
+                </View>
+            </Modal>
+        </View >
     );
 }
 
@@ -515,158 +573,168 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    loadingText: {
-        marginTop: 16,
-        opacity: 0.6,
-    },
     errorContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         padding: 20,
+        gap: 16,
     },
     errorText: {
-        marginTop: 16,
-        textAlign: 'center',
         fontSize: 16,
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 60,
-        paddingBottom: 16,
-        borderBottomWidth: 1,
-    },
-    backButton: {
-        padding: 8,
-    },
-    headerTitle: {
-        fontSize: 18,
-    },
-    shareButton: {
-        padding: 8,
-    },
-    scrollView: {
-        flex: 1,
-    },
-    scrollContent: {
-        paddingBottom: 20,
-    },
-    heroSection: {
-        width: '100%',
-        height: 200,
+        textAlign: 'center',
     },
     heroGradient: {
-        flex: 1,
-        justifyContent: 'flex-end',
         padding: 24,
+        paddingTop: 60,
+        paddingBottom: 32,
+    },
+    heroNav: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 24,
+    },
+    navButton: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backdropFilter: 'blur(10px)',
     },
     heroContent: {
-        gap: 12,
+        gap: 16,
     },
     eventTitle: {
         fontSize: 32,
         lineHeight: 38,
     },
-    heroMeta: {
+    heroBadges: {
         flexDirection: 'row',
-        gap: 12,
-    },
-    statusBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-    },
-    statusText: {
-        fontSize: 12,
-        fontWeight: '600',
-        textTransform: 'uppercase',
-    },
-    distanceBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
-        gap: 4,
-    },
-    distanceText: {
-        fontSize: 12,
-        fontWeight: '600',
-    },
-    infoSection: {
-        padding: 16,
-        gap: 12,
-    },
-    infoCard: {
-        flexDirection: 'row',
-        padding: 16,
-        borderRadius: 16,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
-        gap: 16,
-    },
-    infoIconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    infoContent: {
-        flex: 1,
-        gap: 4,
-    },
-    infoLabel: {
-        fontSize: 12,
-        opacity: 0.6,
-        textTransform: 'uppercase',
-        letterSpacing: 0.5,
-    },
-    infoValue: {
-        fontSize: 16,
-    },
-    infoSubtext: {
-        fontSize: 14,
-    },
-    infoLink: {
-        fontSize: 14,
-        fontWeight: '600',
-        marginTop: 4,
-    },
-    section: {
-        padding: 16,
-    },
-    sectionTitle: {
-        fontSize: 20,
-        marginBottom: 12,
-    },
-    descriptionCard: {
-        padding: 16,
-        borderRadius: 16,
-    },
-    description: {
-        fontSize: 15,
-        lineHeight: 24,
-        opacity: 0.9,
-    },
-    tagsContainer: {
-        flexDirection: 'row',
+        gap: 10,
         flexWrap: 'wrap',
-        gap: 8,
     },
-    tag: {
-        paddingHorizontal: 16,
+    badge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 20,
     },
-    tagText: {
+    badgeText: {
+        fontSize: 13,
+    },
+    locationBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 16,
+    },
+    locationText: {
         fontSize: 14,
-        fontWeight: '600',
+        flex: 1,
+    },
+    distanceText: {
+        fontSize: 13,
+    },
+    actionsGrid: {
+        flexDirection: 'row',
+        padding: 20,
+        gap: 12,
+    },
+    actionCard: {
+        flex: 1,
+        padding: 20,
+        borderRadius: 20,
+        borderWidth: 1,
+        alignItems: 'center',
+        gap: 12,
+    },
+    actionIcon: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        justifyContent: 'center',
+        alignItems: 'center',
+        position: 'relative',
+    },
+    liveDot: {
+        position: 'absolute',
+        top: 4,
+        right: 4,
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        borderWidth: 2,
+        borderColor: 'white',
+    },
+    actionTitle: {
+        fontSize: 15,
+    },
+    actionSubtitle: {
+        fontSize: 12,
+    },
+    tagsSection: {
+        paddingHorizontal: 20,
+        marginBottom: 20,
+    },
+    tagsContainer: {
+        gap: 8,
+        paddingRight: 20,
+    },
+    tag: {
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 20,
+        borderWidth: 1,
+    },
+    tagText: {
+        fontSize: 13,
+    },
+    bottomBar: {
+        padding: 20,
+        paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    },
+    joinButton: {
+        width: '100%',
+    },
+    modalContainer: {
+        flex: 1,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingTop: 60,
+        paddingBottom: 16,
+        borderBottomWidth: 1,
+    },
+    modalTitle: {
+        fontSize: 24,
+    },
+    closeButton: {
+        padding: 4,
+    },
+    modalContent: {
+        flex: 1,
+        padding: 20,
+    },
+    modalDescription: {
+        fontSize: 16,
+        lineHeight: 26,
+        opacity: 0.9,
+        marginBottom: 32,
+    },
+    modalSection: {
+        marginBottom: 24,
+    },
+    modalSectionTitle: {
+        fontSize: 20,
+        marginBottom: 16,
     },
     organizerCard: {
         flexDirection: 'row',
@@ -684,7 +752,6 @@ const styles = StyleSheet.create({
     },
     organizerInitial: {
         fontSize: 24,
-        fontWeight: 'bold',
     },
     organizerInfo: {
         flex: 1,
@@ -703,50 +770,73 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    chatContainer: {
-        borderRadius: 16,
-        borderWidth: 1,
-        overflow: 'hidden',
-        height: 400,
+    chatHeaderLeft: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    liveBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    liveDotLarge: {
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+    },
+    liveText: {
+        fontSize: 11,
+        letterSpacing: 0.5,
     },
     chatMessages: {
         flex: 1,
     },
     chatMessagesContent: {
-        padding: 16,
+        padding: 20,
         gap: 12,
     },
-    chatMessage: {
-        marginBottom: 12,
+    messageWrapper: {
+        alignItems: 'flex-start',
+        marginBottom: 8,
     },
-    chatMessageOwn: {
+    messageWrapperOwn: {
         alignItems: 'flex-end',
     },
-    chatBubble: {
-        maxWidth: width * 0.7,
-        padding: 12,
-        borderRadius: 16,
+    messageBubble: {
+        maxWidth: width * 0.75,
+        padding: 14,
+        borderRadius: 18,
         gap: 4,
     },
-    chatUsername: {
+    messageUsername: {
         fontSize: 12,
     },
-    chatText: {
+    messageText: {
         fontSize: 15,
-        lineHeight: 20,
+        lineHeight: 21,
     },
-    chatTime: {
+    messageTime: {
         fontSize: 10,
-        marginTop: 4,
+        marginTop: 2,
     },
     chatInputContainer: {
         flexDirection: 'row',
-        padding: 12,
-        gap: 8,
+        padding: 16,
+        gap: 12,
         borderTopWidth: 1,
+        alignItems: 'flex-end',
     },
     chatInput: {
         flex: 1,
+        maxHeight: 100,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 20,
+        fontSize: 15,
     },
     sendButton: {
         width: 44,
@@ -755,15 +845,41 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    bottomAction: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
+    attendeeCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
         padding: 16,
-        borderTopWidth: 1,
+        borderRadius: 16,
+        marginBottom: 12,
+        gap: 12,
     },
-    actionButton: {
-        width: '100%',
+    attendeeAvatar: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    attendeeInitial: {
+        fontSize: 18,
+    },
+    attendeeInfo: {
+        flex: 1,
+    },
+    attendeeName: {
+        fontSize: 15,
+    },
+    attendeeUsername: {
+        fontSize: 13,
+        marginTop: 2,
+    },
+    emptyState: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+        gap: 16,
+    },
+    emptyText: {
+        fontSize: 16,
     },
 });
