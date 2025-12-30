@@ -381,8 +381,7 @@ export default function EventDetailScreen() {
                     <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
                         <View style={styles.chatHeaderLeft}>
                             <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.display }]}>Live Chat</ThemedText>
-                            <View style={[styles.liveBadge, { backgroundColor: colors.accent + '20' }]}>
-                                <View style={[styles.liveDotLarge, { backgroundColor: colors.accent }]} />
+                            <View style={[styles.liveBadge, { borderColor: colors.accent }]}>
                                 <ThemedText style={[styles.liveText, { color: colors.accent, fontFamily: Fonts.bodyBold }]}>
                                     LIVE
                                 </ThemedText>
@@ -399,69 +398,43 @@ export default function EventDetailScreen() {
                         contentContainerStyle={styles.chatMessagesContent}
                         showsVerticalScrollIndicator={false}
                     >
-                        {chatMessages.map((msg) => (
-                            <View
-                                key={msg.id}
-                                style={[
-                                    styles.messageWrapper,
-                                    msg.isOwn && styles.messageWrapperOwn,
-                                ]}
-                            >
-                                <View style={[
-                                    styles.messageBubble,
-                                    msg.isOwn
-                                        ? { backgroundColor: colors.primary }
-                                        : { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 },
-                                ]}>
-                                    <ThemedText
-                                        style={[
-                                            styles.messageUsername,
-                                            {
-                                                color: msg.isOwn ? colors.background : colors.primary,
-                                                fontFamily: Fonts.bodyBold
-                                            }
-                                        ]}
-                                    >
-                                        {msg.username}
+                        {chatMessages.map((msg, index) => (
+                            <View key={msg.id} style={styles.messageRow}>
+                                <View style={[styles.chatAvatarContainer, { backgroundColor: colors.card }]}>
+                                    <ThemedText style={[styles.chatAvatarText, { color: colors.primary, fontFamily: Fonts.bodyBold }]}>
+                                        {msg.username[0]}
                                     </ThemedText>
-                                    <ThemedText
-                                        style={[
-                                            styles.messageText,
-                                            {
-                                                color: msg.isOwn ? colors.background : colors.text,
-                                                fontFamily: Fonts.body
-                                            }
-                                        ]}
-                                    >
+                                </View>
+
+                                <View style={styles.messageContent}>
+                                    <View style={styles.messageHeader}>
+                                        <ThemedText style={[styles.messageUsername, { color: colors.icon, fontFamily: Fonts.bodyBold }]}>
+                                            {msg.username}
+                                        </ThemedText>
+                                        <ThemedText style={[styles.messageDot, { color: colors.icon }]}>•</ThemedText>
+                                        <ThemedText style={[styles.messageTime, { color: colors.icon, fontFamily: Fonts.body }]}>
+                                            {formatMessageTime(msg.timestamp)}
+                                        </ThemedText>
+                                    </View>
+                                    <ThemedText style={[styles.messageText, { color: colors.text, fontFamily: Fonts.body }]}>
                                         {msg.message}
-                                    </ThemedText>
-                                    <ThemedText
-                                        style={[
-                                            styles.messageTime,
-                                            {
-                                                color: msg.isOwn ? colors.background + 'CC' : colors.icon,
-                                                fontFamily: Fonts.body
-                                            }
-                                        ]}
-                                    >
-                                        {formatMessageTime(msg.timestamp)}
                                     </ThemedText>
                                 </View>
                             </View>
                         ))}
                     </ScrollView>
 
-                    <View style={[styles.chatInputContainer, { borderTopColor: colors.border, backgroundColor: colors.card }]}>
+                    <View style={[styles.chatInputContainer, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
                         <TextInput
                             style={[
                                 styles.chatInput,
                                 {
                                     color: colors.text,
-                                    backgroundColor: colors.background,
+                                    backgroundColor: colors.card,
                                     fontFamily: Fonts.body,
                                 }
                             ]}
-                            placeholder="Type a message..."
+                            placeholder="Add a comment..."
                             placeholderTextColor={colors.icon}
                             value={newMessage}
                             onChangeText={setNewMessage}
@@ -473,14 +446,14 @@ export default function EventDetailScreen() {
                         <Pressable
                             style={[
                                 styles.sendButton,
-                                { backgroundColor: newMessage.trim() ? colors.primary : colors.background }
+                                { backgroundColor: newMessage.trim() ? colors.primary : colors.card }
                             ]}
                             onPress={handleSendMessage}
                             disabled={!newMessage.trim()}
                         >
                             <IconSymbol
-                                name="paperplane.fill"
-                                size={18}
+                                name="arrow.up"
+                                size={20}
                                 color={newMessage.trim() ? colors.background : colors.icon}
                             />
                         </Pressable>
@@ -753,72 +726,85 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     liveBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: 10,
+        paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 12,
-    },
-    liveDotLarge: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
+        borderRadius: 6,
+        borderWidth: 1,
     },
     liveText: {
-        fontSize: 11,
-        letterSpacing: 0.5,
+        fontSize: 10,
+        fontWeight: 'bold',
+        letterSpacing: 1,
     },
     chatMessages: {
         flex: 1,
     },
     chatMessagesContent: {
-        padding: 20,
+        paddingVertical: 12,
+        paddingHorizontal: 16,
+    },
+    messageRow: {
+        flexDirection: 'row',
         gap: 12,
-    },
-    messageWrapper: {
+        marginBottom: 20,
         alignItems: 'flex-start',
-        marginBottom: 8,
     },
-    messageWrapperOwn: {
-        alignItems: 'flex-end',
+    chatAvatarContainer: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 2,
     },
-    messageBubble: {
-        maxWidth: width * 0.75,
-        padding: 14,
-        borderRadius: 18,
-        gap: 4,
+    chatAvatarText: {
+        fontSize: 12,
+        fontWeight: 'bold',
+    },
+    messageContent: {
+        flex: 1,
+        gap: 2,
+    },
+    messageHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
     },
     messageUsername: {
+        fontSize: 13,
+    },
+    messageDot: {
+        fontSize: 10,
+        opacity: 0.5,
+    },
+    messageTime: {
         fontSize: 12,
+        opacity: 0.6,
     },
     messageText: {
         fontSize: 15,
-        lineHeight: 21,
-    },
-    messageTime: {
-        fontSize: 10,
-        marginTop: 2,
+        lineHeight: 22,
     },
     chatInputContainer: {
         flexDirection: 'row',
-        padding: 16,
+        padding: 12,
+        paddingBottom: Platform.OS === 'ios' ? 34 : 12,
         gap: 12,
         borderTopWidth: 1,
         alignItems: 'flex-end',
     },
     chatInput: {
         flex: 1,
-        maxHeight: 100,
         paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingVertical: 10,
         borderRadius: 20,
         fontSize: 15,
+        maxHeight: 120,
     },
     sendButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 40,
+        height: 40,
+        borderRadius: 20,
         justifyContent: 'center',
         alignItems: 'center',
     },
