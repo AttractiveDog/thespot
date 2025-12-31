@@ -3,6 +3,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { getUserAttendingEvents, getUserCreatedEvents, updateProfile, uploadProfilePicture } from '@/lib/api';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -16,14 +17,13 @@ import {
   StyleSheet,
   Switch,
   TextInput,
-  View,
-  useColorScheme
+  View
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 export default function ProfileScreen() {
   const { user, token, updateUser, signOut } = useAuth();
-  const colorScheme = useColorScheme() ?? 'dark';
+  const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
   const [isEditing, setIsEditing] = useState(false);

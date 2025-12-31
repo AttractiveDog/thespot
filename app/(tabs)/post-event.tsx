@@ -3,6 +3,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { createEvent } from '@/lib/api';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
@@ -14,13 +15,12 @@ import {
   ScrollView,
   StyleSheet,
   TextInput,
-  View,
-  useColorScheme
+  View
 } from 'react-native';
 
 export default function PostEventScreen() {
   const { user, token } = useAuth();
-  const colorScheme = useColorScheme() ?? 'dark';
+  const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
   const [eventTitle, setEventTitle] = useState('');

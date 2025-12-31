@@ -3,6 +3,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { ModernInput } from '@/components/ui/modern-input';
 import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Event, getEvents } from '@/lib/api';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
@@ -15,14 +16,13 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
   View
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const colorScheme = useColorScheme() ?? 'light';
+  const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const colors = Colors[colorScheme];
 
