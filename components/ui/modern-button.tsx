@@ -1,7 +1,8 @@
 import { Colors, Fonts } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React from 'react';
-import { ActivityIndicator, Pressable, PressableProps, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Pressable, PressableProps, StyleSheet, Text, View } from 'react-native';
 
 export type ModernButtonProps = PressableProps & {
   title: string;

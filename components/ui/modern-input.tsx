@@ -1,7 +1,8 @@
 import { Colors, Fonts } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 import { IconSymbol } from './icon-symbol';
 
 export type ModernInputProps = TextInputProps & {
@@ -26,7 +27,7 @@ export function ModernInput({
   ...props
 }: ModernInputProps) {
   const [isFocused, setIsFocused] = useState(false);
-  const colorScheme = useColorScheme() ?? 'light';
+  const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
   const textColor = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
