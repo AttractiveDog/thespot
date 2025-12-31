@@ -5,6 +5,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserAttendingEvents, getUserCreatedEvents, updateProfile, uploadProfilePicture } from '@/lib/api';
 import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -381,53 +382,19 @@ export default function ProfileScreen() {
           )}
         </Animated.View>
 
-        {/* Settings Section */}
+        {/* Settings Button */}
         <Animated.View
           entering={FadeInDown.delay(400).duration(600)}
-          style={[styles.settingsCard, { backgroundColor: colors.card }]}
+          style={styles.settingsSection}
         >
-          <View style={styles.settingsHeader}>
-            <IconSymbol name="gear" size={20} color={colors.primary} />
-            <ThemedText style={[styles.settingsTitle, { fontFamily: Fonts.displayRegular }]}>
-              Settings
-            </ThemedText>
-          </View>
-
-          <Pressable style={[styles.settingItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLeft}>
-              <View style={[styles.settingIcon, { backgroundColor: colors.primary + '20' }]}>
-                <IconSymbol name="bell.fill" size={18} color={colors.primary} />
-              </View>
-              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
-                Notifications
-              </ThemedText>
-            </View>
-            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
-          </Pressable>
-
-          <Pressable style={[styles.settingItem, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLeft}>
-              <View style={[styles.settingIcon, { backgroundColor: colors.secondary + '20' }]}>
-                <IconSymbol name="lock.fill" size={18} color={colors.secondary} />
-              </View>
-              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
-                Privacy
-              </ThemedText>
-            </View>
-            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
-          </Pressable>
-
-          <Pressable style={styles.settingItem}>
-            <View style={styles.settingLeft}>
-              <View style={[styles.settingIcon, { backgroundColor: colors.accent + '20' }]}>
-                <IconSymbol name="questionmark.circle.fill" size={18} color={colors.accent} />
-              </View>
-              <ThemedText style={[styles.settingText, { fontFamily: Fonts.body }]}>
-                Help & Support
-              </ThemedText>
-            </View>
-            <IconSymbol name="chevron.right" size={16} color={colors.icon} />
-          </Pressable>
+          <ModernButton
+            title="Settings"
+            onPress={() => router.push('/settings')}
+            variant="outline"
+            size="large"
+            leftIcon={<IconSymbol name="gear" size={20} color={colors.primary} />}
+            style={[styles.settingsButton, { borderColor: colors.border }]}
+          />
         </Animated.View>
 
         {/* Sign Out Button */}
@@ -643,41 +610,11 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     textAlign: 'center',
   },
-  settingsCard: {
-    borderRadius: 16,
-    padding: 20,
-    gap: 16,
+  settingsSection: {
+    marginTop: 8,
   },
-  settingsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 4,
-  },
-  settingsTitle: {
-    fontSize: 18,
-  },
-  settingItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-  },
-  settingLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  settingIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  settingText: {
-    fontSize: 15,
+  settingsButton: {
+    borderWidth: 1.5,
   },
   signOutSection: {
     marginTop: 8,
