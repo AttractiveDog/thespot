@@ -2,14 +2,14 @@ import { apiRequest } from '@/lib/api';
 import { deleteToken, getToken, saveToken } from '@/lib/auth-storage';
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 
-type User = { 
-  id: string; 
-  email: string; 
+type User = {
+  id: string;
+  email: string;
   profileCompleted?: boolean;
   username?: string;
   displayName?: string;
-  profilePicture?: string;
-  bio?: string;
+  profilePicture?: string | null;
+  bio?: string | null;
   interests?: string[];
   locationEnabled?: boolean;
 } | null;

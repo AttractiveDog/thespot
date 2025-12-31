@@ -6,9 +6,10 @@ import { Colors } from '@/constants/theme';
 import { Event, getEvents } from '@/lib/api';
 import * as Location from 'expo-location';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   RefreshControl,
   ScrollView,
@@ -389,9 +390,21 @@ function EventCard({ event, colors, router }: { event: Event; colors: any; route
             {event.maxAttendees ? `/${event.maxAttendees}` : ''} attending
           </ThemedText>
         </View>
-        <ThemedText style={styles.eventCreator}>
-          by {event.createdBy?.displayName || event.createdBy?.username}
-        </ThemedText>
+        <View style={styles.eventCreatorContainer}>
+          {event.createdBy?.profilePicture ? (
+            <Image
+              source={{ uri: event.createdBy.profilePicture }}
+              style={styles.creatorAvatar}
+            />
+          ) : (
+            <View style={[styles.creatorAvatarPlaceholder, { backgroundColor: colors.border }]}>
+              <IconSymbol name="person.fill" size={10} color={colors.icon} />
+            </View>
+          )}
+          <ThemedText style={styles.eventCreator}>
+            by {event.createdBy?.displayName || event.createdBy?.username}
+          </ThemedText>
+        </View>
       </View>
     </TouchableOpacity>
   );
@@ -564,6 +577,23 @@ const styles = StyleSheet.create({
   },
   eventAttendeesText: {
     fontSize: 12,
+  },
+  eventCreatorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  creatorAvatar: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+  },
+  creatorAvatarPlaceholder: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   eventCreator: {
     fontSize: 12,

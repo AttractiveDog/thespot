@@ -1,13 +1,15 @@
 import { Tabs } from 'expo-router';
-import React from 'react';
+import { Image, View } from 'react-native';
 
 import { CustomTabBar } from '@/components/custom-tab-bar';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { user } = useAuth();
 
   return (
     <Tabs
@@ -35,7 +37,24 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.circle.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) =>
+            user?.profilePicture ? (
+              <View style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                overflow: 'hidden',
+                borderWidth: focused ? 2 : 1.5,
+                borderColor: color,
+              }}>
+                <Image
+                  source={{ uri: user.profilePicture }}
+                  style={{ width: '100%', height: '100%' }}
+                />
+              </View>
+            ) : (
+              <IconSymbol size={28} name="person.circle.fill" color={color} />
+            ),
         }}
       />
     </Tabs>

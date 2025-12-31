@@ -3,8 +3,9 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { getUserAttendingEvents, getUserCreatedEvents, updateProfile } from '@/lib/api';
-import React, { useEffect, useState } from 'react';
+import { getUserAttendingEvents, getUserCreatedEvents, updateProfile, uploadProfilePicture } from '@/lib/api';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -29,6 +30,7 @@ export default function ProfileScreen() {
   const [bio, setBio] = useState(user?.bio || '');
   const [locationEnabled, setLocationEnabled] = useState<boolean>(!!user?.locationEnabled);
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [stats, setStats] = useState({
     eventsCreated: 0,
     eventsAttending: 0,
@@ -60,6 +62,56 @@ export default function ProfileScreen() {
     } catch (error) {
       console.error('Error loading stats:', error);
       setStats({ eventsCreated: 0, eventsAttending: 0, loading: false });
+    }
+  };
+
+  const handlePickImage = async () => {
+    try {
+      // Request permission
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Please grant permission to access your photos');
+        return;
+      }
+
+      // Pick image
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+
+      if (result.canceled) return;
+
+      setIsUploadingImage(true);
+      const imageUri = result.assets[0].uri;
+
+      // Upload to server
+      if (!token) throw new Error('Not authenticated');
+      const uploadResult = await uploadProfilePicture(imageUri, token);
+
+      // Update profile with new picture URL
+      const fullUrl = uploadResult.url.startsWith('http')
+        ? uploadResult.url
+        : `${await import('@/lib/api').then(m => m.getBaseUrl())}${uploadResult.url} `;
+
+      const resp = await updateProfile({
+        username: user?.username || '',
+        displayName: displayName || '',
+        bio: bio || null,
+        interests: user?.interests || [],
+        profilePicture: fullUrl,
+        locationEnabled,
+      }, token);
+
+      updateUser(resp.user);
+      Alert.alert('Success!', 'Profile picture updated!');
+    } catch (error: any) {
+      console.error('Error updating profile picture:', error);
+      Alert.alert('Error', error.message || 'Failed to update profile picture');
+    } finally {
+      setIsUploadingImage(false);
     }
   };
 
@@ -135,22 +187,34 @@ export default function ProfileScreen() {
         >
           {/* Avatar Section */}
           <View style={styles.avatarSection}>
-            <View style={[styles.avatarContainer, { borderColor: colors.primary }]}>
-              {user?.profilePicture ? (
-                <Image
-                  source={{ uri: user.profilePicture }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
-                  <IconSymbol
-                    size={48}
-                    color={colors.primary}
-                    name="person.fill"
+            <Pressable onPress={isEditing ? handlePickImage : undefined} disabled={!isEditing || isUploadingImage}>
+              <View style={[styles.avatarContainer, { borderColor: colors.primary }]}>
+                {user?.profilePicture ? (
+                  <Image
+                    source={{ uri: user.profilePicture }}
+                    style={styles.avatarImage}
                   />
-                </View>
-              )}
-            </View>
+                ) : (
+                  <View style={[styles.avatarPlaceholder, { backgroundColor: colors.primary + '20' }]}>
+                    <IconSymbol
+                      size={48}
+                      color={colors.primary}
+                      name="person.fill"
+                    />
+                  </View>
+                )}
+                {/* Upload overlay - only show in edit mode */}
+                {isEditing && (
+                  <View style={[styles.avatarOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+                    {isUploadingImage ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <IconSymbol name="pencil" size={24} color="#FFF" />
+                    )}
+                  </View>
+                )}
+              </View>
+            </Pressable>
 
             <View style={styles.profileInfo}>
               <ThemedText style={[styles.displayName, { fontFamily: Fonts.displayRegular }]}>
@@ -445,6 +509,16 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 50,
   },
   profileInfo: {
     alignItems: 'center',

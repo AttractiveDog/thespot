@@ -52,6 +52,17 @@ const MAPPING = {
   'doc.text.fill': 'description',
   'message.fill': 'message',
   'xmark': 'close',
+
+  // Profile screen icons
+  'chart.bar.fill': 'bar-chart',
+  'pencil': 'edit',
+  'pencil.circle.fill': 'edit',
+  'person.fill': 'person',
+  'plus.circle.fill': 'add-circle',
+  'checkmark.circle.fill': 'check-circle',
+  'bell.fill': 'notifications',
+  'questionmark.circle.fill': 'help',
+  'arrow.clockwise': 'refresh',
 } as IconMapping;
 
 /**

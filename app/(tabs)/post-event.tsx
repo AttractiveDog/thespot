@@ -656,11 +656,11 @@ const styles = StyleSheet.create({
     fontSize: 24,
   },
   inputGroup: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   inputLabel: {
     fontSize: 14,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   input: {
     borderWidth: 1.5,
@@ -690,7 +690,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
   },
   dateTimeRow: {
     flexDirection: 'row',
@@ -698,7 +697,7 @@ const styles = StyleSheet.create({
   },
   dateTimeItem: {
     flex: 1,
-    gap: 8,
+    marginBottom: 16,
   },
   dateTimeButton: {
     flexDirection: 'row',
@@ -708,6 +707,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1.5,
+    minHeight: 52,
   },
   dateTimeText: {
     fontSize: 14,

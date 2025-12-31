@@ -52,7 +52,9 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Allow TheSpot to use your location to show nearby events."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

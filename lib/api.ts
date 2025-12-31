@@ -14,7 +14,7 @@ export async function apiRequest(path: string, options: RequestInit = {}) {
   console.log('API Request:', url, options);
   const res = await fetch(url, {
     ...options,
-    headers: { 
+    headers: {
       'Content-Type': 'application/json',
       ...(options.headers || {})
     },
@@ -93,12 +93,12 @@ export interface GetEventsParams {
 
 export async function getEvents(params: GetEventsParams = {}): Promise<{ events: Event[], pagination: any }> {
   const { page = 1, limit = 20, search, tags, latitude, longitude, radius } = params;
-  
+
   const urlParams = new URLSearchParams({
     page: page.toString(),
     limit: limit.toString(),
   });
-  
+
   if (search) urlParams.append('search', search);
   if (tags && tags.length > 0) {
     tags.forEach(tag => urlParams.append('tags', tag));
@@ -106,7 +106,7 @@ export async function getEvents(params: GetEventsParams = {}): Promise<{ events:
   if (latitude !== undefined) urlParams.append('latitude', latitude.toString());
   if (longitude !== undefined) urlParams.append('longitude', longitude.toString());
   if (radius !== undefined) urlParams.append('radius', radius.toString());
-  
+
   return apiRequest(`/events?${urlParams.toString()}`);
 }
 
@@ -188,4 +188,36 @@ export async function updateProfile(data: UpdateProfilePayload, token: string): 
   });
 }
 
+export async function uploadProfilePicture(imageUri: string, token: string): Promise<{ url: string }> {
+  const base = getBaseUrl();
+  const url = `${base}/upload/profile-picture`;
 
+  const formData = new FormData();
+
+  // Extract filename from URI
+  const filename = imageUri.split('/').pop() || 'profile.jpg';
+
+  // Create file object for upload
+  const file = {
+    uri: imageUri,
+    name: filename,
+    type: 'image/jpeg', // Default to jpeg, could be detected from file extension
+  } as any;
+
+  formData.append('image', file);
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Upload failed' }));
+    throw new Error(error.error || 'Failed to upload image');
+  }
+
+  return res.json();
+}
