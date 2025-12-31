@@ -2,9 +2,10 @@ import { ThemedText } from '@/components/themed-text';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Link, useRouter } from 'expo-router';
-import React, { useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, TextInput, View, useColorScheme } from 'react-native';
+import { useState } from 'react';
+import { Alert, SafeAreaView, StyleSheet, TextInput, View } from 'react-native';
 
 export default function SignUpScreen() {
   const { signUp } = useAuth();
@@ -14,7 +15,7 @@ export default function SignUpScreen() {
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
-  const colorScheme = useColorScheme() ?? 'light';
+  const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
   const validateForm = () => {
