@@ -2,12 +2,13 @@ import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
+import { useTheme } from '@/contexts/ThemeContext';
 import { router, Stack } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 export default function SettingsScreen() {
-    const colorScheme = useColorScheme() ?? 'dark';
+    const { colorScheme } = useTheme();
     const colors = Colors[colorScheme];
 
     const settingsOptions = [
@@ -38,7 +39,7 @@ export default function SettingsScreen() {
             iconColor: colors.accent,
             backgroundColor: colors.accent + '20',
             onPress: () => {
-                // TODO: Navigate to appearance settings
+                router.push('/appearance');
             },
         },
         {

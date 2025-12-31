@@ -24,19 +24,18 @@ export const Colors = {
     accent: '#DC2626',
   },
   dark: {
-    // FORCE LIGHT THEME COLORS EVEN IN DARK MODE
-    text: '#1F2937',
-    background: '#FFFFFF',
-    tint: tintColorLight,
-    icon: '#4B5563',
-    tabIconDefault: '#9CA3AF',
-    tabIconSelected: tintColorLight,
-    card: '#F9FAFB',
-    border: '#E5E7EB',
-    notification: '#DC2626',
-    primary: '#B8860B',
-    secondary: '#1E3A8A',
-    accent: '#DC2626',
+    text: '#F9FAFB', // Light gray/white for high contrast on dark
+    background: '#111827', // Very dark gray background
+    tint: tintColorDark,
+    icon: '#D1D5DB', // Light gray for icons
+    tabIconDefault: '#6B7280',
+    tabIconSelected: tintColorDark,
+    card: '#1F2937', // Dark gray for cards/sections
+    border: '#374151', // Darker gray border
+    notification: '#EF4444', // Brighter red for dark mode
+    primary: '#FFD700', // Gold
+    secondary: '#3B82F6', // Lighter blue for dark mode
+    accent: '#EF4444', // Brighter red
   },
 };
 
