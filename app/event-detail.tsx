@@ -2,6 +2,7 @@ import { ThemedText } from '@/components/themed-text';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Event, getEvent, joinEvent, leaveEvent } from '@/lib/api';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -35,6 +36,7 @@ type ModalType = 'about' | 'chat' | 'attendees' | null;
 
 export default function EventDetailScreen() {
     const params = useLocalSearchParams();
+    const { user, token } = useAuth();
     const router = useRouter();
     const colorScheme = useColorScheme();
     const colors = Colors[colorScheme];
@@ -45,19 +47,16 @@ export default function EventDetailScreen() {
     const [isAttending, setIsAttending] = useState(false);
     const [attendeesCount, setAttendeesCount] = useState(0);
     const [activeModal, setActiveModal] = useState<ModalType>(null);
+    const [joining, setJoining] = useState(false);
 
     // Chat state
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
     const chatScrollRef = useRef<ScrollView>(null);
 
-
-
     useEffect(() => {
         loadEventDetails();
-
-
-    }, [params.eventId]);
+    }, [params.eventId, user?.id]);
 
     const loadEventDetails = async () => {
         try {
@@ -65,6 +64,14 @@ export default function EventDetailScreen() {
             const response = await getEvent(params.eventId as string);
             setEvent(response.event);
             setAttendeesCount(response.event.attendees?.length || 0);
+            
+            // Check if current user is attending
+            if (user && response.event.attendees) {
+                const isUserAttending = response.event.attendees.some(
+                    (attendee: any) => (attendee.id || attendee._id) === user.id
+                );
+                setIsAttending(isUserAttending);
+            }
 
             // Mock chat messages
             setChatMessages([
@@ -104,22 +111,31 @@ export default function EventDetailScreen() {
     };
 
     const handleJoinLeave = async () => {
-        if (!event) return;
-
+        if (!event || !token) return;
+        
         try {
-            const token = 'mock-token';
-
+            setJoining(true);
             if (isAttending) {
-                const response = await leaveEvent(event.id, token);
-                setAttendeesCount(response.attendeesCount);
-                setIsAttending(false);
+                await leaveEvent(event.id, token);
             } else {
-                const response = await joinEvent(event.id, token);
-                setAttendeesCount(response.attendeesCount);
-                setIsAttending(true);
+                await joinEvent(event.id, token);
+            }
+            // Refresh event details to update attendees list and count
+            const response = await getEvent(event.id);
+            setEvent(response.event);
+            setAttendeesCount(response.event.attendees?.length || 0);
+            
+            if (user && response.event.attendees) {
+                const isUserAttending = response.event.attendees.some(
+                    (attendee: any) => (attendee.id || attendee._id) === user.id
+                );
+                setIsAttending(isUserAttending);
             }
         } catch (err: any) {
             console.error('Error joining/leaving event:', err);
+            // Optionally show an error toast
+        } finally {
+            setJoining(false);
         }
     };
 
@@ -314,13 +330,33 @@ export default function EventDetailScreen() {
 
             {/* Join Button */}
             <Animated.View entering={FadeInDown.delay(400).springify()} style={[styles.bottomBar, { backgroundColor: colors.background }]}>
-                <ModernButton
-                    title={isAttending ? 'Leave Event' : 'Join Event'}
-                    onPress={handleJoinLeave}
-                    variant={isAttending ? 'outline' : 'primary'}
-                    size="large"
-                    style={styles.joinButton}
-                />
+                {isAttending ? (
+                    <View style={styles.joinedContainer}>
+                        <ModernButton
+                            title="Already Joined"
+                            onPress={() => {}}
+                            variant="secondary"
+                            size="large"
+                            style={styles.alreadyJoinedButton}
+                        />
+                        <Pressable 
+                            onPress={handleJoinLeave}
+                            style={[styles.leaveButton, { backgroundColor: colors.notification + '20' }]}
+                            disabled={joining}
+                        >
+                            <IconSymbol name="xmark" size={20} color={colors.notification} />
+                        </Pressable>
+                    </View>
+                ) : (
+                    <ModernButton
+                        title={joining ? "Joining..." : "Join Event"}
+                        onPress={handleJoinLeave}
+                        variant="primary"
+                        size="large"
+                        style={styles.joinButton}
+                        disabled={joining}
+                    />
+                )}
             </Animated.View>
 
             {/* About Modal */}
@@ -650,6 +686,22 @@ const styles = StyleSheet.create({
     },
     joinButton: {
         width: '100%',
+    },
+    joinedContainer: {
+        flexDirection: 'row',
+        gap: 12,
+        alignItems: 'center',
+    },
+    alreadyJoinedButton: {
+        flex: 1,
+        opacity: 0.8,
+    },
+    leaveButton: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     modalContainer: {
         flex: 1,
