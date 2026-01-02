@@ -4,7 +4,8 @@ import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Event, getEvent, joinEvent, leaveEvent } from '@/lib/api';
+import { useEventChat } from '@/hooks/use-event-chat';
+import { Event, getEvent } from '@/lib/api';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -23,16 +24,8 @@ import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 
 const { width, height } = Dimensions.get('window');
 
-interface ChatMessage {
-    id: string;
-    userId: string;
-    username: string;
-    message: string;
-    timestamp: Date;
-    isOwn?: boolean;
-}
-
 type ModalType = 'about' | 'chat' | 'attendees' | null;
+
 
 export default function EventDetailScreen() {
     const params = useLocalSearchParams();
@@ -49,10 +42,25 @@ export default function EventDetailScreen() {
     const [activeModal, setActiveModal] = useState<ModalType>(null);
     const [joining, setJoining] = useState(false);
 
-    // Chat state
-    const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+    // Real-time chat
+    const { 
+        messages: chatMessages, 
+        sendMessage, 
+        loading: chatLoading,
+        connected: chatConnected 
+    } = useEventChat(activeModal === 'chat' ? (params.eventId as string) : null);
+    
     const [newMessage, setNewMessage] = useState('');
     const chatScrollRef = useRef<ScrollView>(null);
+
+    // Scroll to bottom when new messages arrive
+    useEffect(() => {
+        if (chatMessages.length > 0) {
+            setTimeout(() => {
+                chatScrollRef.current?.scrollToEnd({ animated: true });
+            }, 100);
+        }
+    }, [chatMessages.length]);
 
     useEffect(() => {
         loadEventDetails();
@@ -72,34 +80,6 @@ export default function EventDetailScreen() {
                 );
                 setIsAttending(isUserAttending);
             }
-
-            // Mock chat messages
-            setChatMessages([
-                {
-                    id: '1',
-                    userId: '1',
-                    username: 'Sarah Chen',
-                    message: 'Super excited for this! 🎉',
-                    timestamp: new Date(Date.now() - 7200000),
-                    isOwn: false,
-                },
-                {
-                    id: '2',
-                    userId: '2',
-                    username: 'Mike Rodriguez',
-                    message: 'Anyone carpooling from downtown?',
-                    timestamp: new Date(Date.now() - 3600000),
-                    isOwn: false,
-                },
-                {
-                    id: '3',
-                    userId: 'current',
-                    username: 'You',
-                    message: 'Looking forward to it!',
-                    timestamp: new Date(Date.now() - 1800000),
-                    isOwn: true,
-                },
-            ]);
 
             setError(null);
         } catch (err: any) {
@@ -142,21 +122,10 @@ export default function EventDetailScreen() {
     const handleSendMessage = () => {
         if (!newMessage.trim()) return;
 
-        const message: ChatMessage = {
-            id: Date.now().toString(),
-            userId: 'current',
-            username: 'You',
-            message: newMessage.trim(),
-            timestamp: new Date(),
-            isOwn: true,
-        };
-
-        setChatMessages([...chatMessages, message]);
-        setNewMessage('');
-
-        setTimeout(() => {
-            chatScrollRef.current?.scrollToEnd({ animated: true });
-        }, 100);
+        const success = sendMessage(newMessage);
+        if (success) {
+            setNewMessage('');
+        }
     };
 
     const formatDate = (dateString: string) => {

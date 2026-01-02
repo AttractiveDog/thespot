@@ -80,8 +80,10 @@ function ThemedApp() {
   return (
     <NavigationThemeProvider value={colorScheme === 'dark' ? MyDarkTheme : MyLightTheme}>
       <AuthProvider>
-        <RootNavigator />
-        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <SocketProvider>
+          <RootNavigator />
+          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        </SocketProvider>
       </AuthProvider>
     </NavigationThemeProvider>
   );
