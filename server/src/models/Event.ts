@@ -12,6 +12,8 @@ const EventSchema = new Schema(
     date: { type: Date, required: true },
     time: { type: String, required: true }, // Store as string for flexibility
     tags: [{ type: String, trim: true }], // Array of tags
+    images: [{ type: String }], // Array of image URLs
+    links: [{ type: String, trim: true }], // Array of related links
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     attendees: [{ type: Schema.Types.ObjectId, ref: 'User' }], // Users who joined the event
     maxAttendees: { type: Number, default: null }, // Optional max attendees limit

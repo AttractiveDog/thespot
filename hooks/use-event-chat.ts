@@ -1,6 +1,6 @@
 import { useAuth } from '@/contexts/AuthContext';
-import { useSocket } from '@/contexts/SocketContext';
-import { useCallback, useEffect, useState } from 'react';
+import { getBaseUrl } from '@/lib/api';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface ChatMessage {
   id: string;
@@ -12,86 +12,103 @@ export interface ChatMessage {
   isOwn: boolean;
 }
 
+// Polling-based chat (temporary solution until Socket.IO compatibility is resolved)
 export function useEventChat(eventId: string | null) {
-  const { socket, connected } = useSocket();
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [connected, setConnected] = useState(false);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastMessageIdRef = useRef<string | null>(null);
 
+  // Fetch messages from the server
+  const fetchMessages = useCallback(async () => {
+    if (!eventId || !token) return;
+
+    try {
+      const baseUrl = getBaseUrl();
+      const response = await fetch(`${baseUrl}/events/${eventId}/messages?limit=50`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const formattedMessages = data.messages.map((msg: any) => ({
+          ...msg,
+          timestamp: new Date(msg.timestamp),
+          isOwn: msg.userId === user?.id,
+        }));
+        
+        setMessages(formattedMessages);
+        if (formattedMessages.length > 0) {
+          lastMessageIdRef.current = formattedMessages[formattedMessages.length - 1].id;
+        }
+        setConnected(true);
+      }
+    } catch (error) {
+      console.error('Error fetching messages:', error);
+      setConnected(false);
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId, token, user?.id]);
+
+  // Poll for new messages
   useEffect(() => {
-    if (!socket || !connected || !eventId) {
+    if (!eventId) {
       setLoading(false);
       return;
     }
 
-    setLoading(true);
+    // Initial fetch
+    fetchMessages();
 
-    // Join the event chat room
-    socket.emit('join_event', eventId);
-
-    // Listen for message history
-    const handleMessageHistory = (history: any[]) => {
-      const formattedMessages = history.map((msg) => ({
-        ...msg,
-        timestamp: new Date(msg.timestamp),
-        isOwn: msg.userId === user?.id,
-      }));
-      setMessages(formattedMessages);
-      setLoading(false);
-    };
-
-    // Listen for new messages
-    const handleNewMessage = (msg: any) => {
-      const formattedMessage = {
-        ...msg,
-        timestamp: new Date(msg.timestamp),
-        isOwn: msg.userId === user?.id,
-      };
-      setMessages((prev) => [...prev, formattedMessage]);
-    };
-
-    // Listen for user joined notifications
-    const handleUserJoined = (data: { username: string }) => {
-      console.log(`${data.username} joined the chat`);
-    };
-
-    // Listen for user left notifications
-    const handleUserLeft = (data: { username: string }) => {
-      console.log(`${data.username} left the chat`);
-    };
-
-    socket.on('message_history', handleMessageHistory);
-    socket.on('new_message', handleNewMessage);
-    socket.on('user_joined', handleUserJoined);
-    socket.on('user_left', handleUserLeft);
+    // Poll every 2 seconds for new messages
+    pollingIntervalRef.current = setInterval(() => {
+      fetchMessages();
+    }, 2000);
 
     return () => {
-      socket.off('message_history', handleMessageHistory);
-      socket.off('new_message', handleNewMessage);
-      socket.off('user_joined', handleUserJoined);
-      socket.off('user_left', handleUserLeft);
-      
-      // Leave the event room when unmounting
-      socket.emit('leave_event', eventId);
+      if (pollingIntervalRef.current) {
+        clearInterval(pollingIntervalRef.current);
+      }
       setMessages([]);
       setLoading(true);
+      lastMessageIdRef.current = null;
     };
-  }, [socket, connected, eventId, user?.id]);
+  }, [eventId, fetchMessages]);
 
   const sendMessage = useCallback(
-    (message: string) => {
-      if (!socket || !connected || !eventId || !message.trim()) {
+    async (message: string) => {
+      if (!eventId || !token || !message.trim()) {
         return false;
       }
 
-      socket.emit('send_message', {
-        eventId,
-        message: message.trim(),
-      });
+      try {
+        const baseUrl = getBaseUrl();
+        const response = await fetch(`${baseUrl}/events/${eventId}/messages`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ message: message.trim() }),
+        });
 
-      return true;
+        if (response.ok) {
+          // Immediately fetch to get the new message
+          await fetchMessages();
+          return true;
+        }
+        return false;
+      } catch (error) {
+        console.error('Error sending message:', error);
+        return false;
+      }
     },
-    [socket, connected, eventId]
+    [eventId, token, fetchMessages]
   );
 
   return {

@@ -1,10 +1,7 @@
-import { getBaseUrl } from '@/lib/api';
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
-import { useAuth } from './AuthContext';
+import React, { createContext, useContext } from 'react';
 
 interface SocketContextType {
-  socket: Socket | null;
+  socket: null;
   connected: boolean;
 }
 
@@ -13,62 +10,11 @@ const SocketContext = createContext<SocketContextType>({
   connected: false,
 });
 
+// Temporary placeholder - Socket.IO has compatibility issues with React Native
+// We'll implement polling-based real-time updates instead
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-  const { token } = useAuth();
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [connected, setConnected] = useState(false);
-
-  useEffect(() => {
-    if (!token) {
-      // Disconnect if no token
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-        setConnected(false);
-      }
-      return;
-    }
-
-    // Create socket connection
-    const baseUrl = getBaseUrl();
-    const newSocket = io(baseUrl, {
-      auth: {
-        token,
-      },
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5,
-    });
-
-    newSocket.on('connect', () => {
-      console.log('Socket connected:', newSocket.id);
-      setConnected(true);
-    });
-
-    newSocket.on('disconnect', () => {
-      console.log('Socket disconnected');
-      setConnected(false);
-    });
-
-    newSocket.on('connect_error', (error) => {
-      console.error('Socket connection error:', error.message);
-      setConnected(false);
-    });
-
-    newSocket.on('error', (error: { message: string }) => {
-      console.error('Socket error:', error.message);
-    });
-
-    setSocket(newSocket);
-
-    return () => {
-      newSocket.close();
-    };
-  }, [token]);
-
   return (
-    <SocketContext.Provider value={{ socket, connected }}>
+    <SocketContext.Provider value={{ socket: null, connected: false }}>
       {children}
     </SocketContext.Provider>
   );

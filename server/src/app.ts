@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { connectToDatabase } from './config/db.js';
 import { assertEnv, env } from './config/env.js';
 import authRoutes from './routes/auth.js';
+import chatRoutes from './routes/chat.js';
 import eventRoutes from './routes/events.js';
 import uploadRoutes from './routes/upload.js';
 
@@ -33,6 +34,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/auth', authRoutes);
+app.use('/events', chatRoutes); // Chat routes are nested under /events/:eventId/messages
 app.use('/events', eventRoutes);
 app.use('/upload', uploadRoutes);
 
