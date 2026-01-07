@@ -7,7 +7,7 @@ const router = Router();
 // Create a new event
 router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const { title, description, location, coordinates, date, time, tags, maxAttendees, isPublic } = req.body;
+    const { title, description, location, coordinates, date, time, tags, images, links, maxAttendees, isPublic } = req.body;
 
     // Validate required fields
     if (!title || !description || !location || !date || !time) {
@@ -33,6 +33,12 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       }
     }
 
+    // Validate images if provided
+    const parsedImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim().length > 0) : [];
+
+    // Validate links if provided
+    const parsedLinks = Array.isArray(links) ? links.filter(link => typeof link === 'string' && link.trim().length > 0) : [];
+
     // Create the event
     const event = await Event.create({
       title: title.trim(),
@@ -42,6 +48,8 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
       date: new Date(date),
       time: time.trim(),
       tags: parsedTags,
+      images: parsedImages,
+      links: parsedLinks,
       createdBy: req.userId,
       maxAttendees: maxAttendees || null,
       isPublic: isPublic !== false, // Default to true
@@ -60,6 +68,8 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
         date: event.date,
         time: event.time,
         tags: event.tags,
+        images: event.images,
+        links: event.links,
         createdBy: event.createdBy,
         attendees: event.attendees,
         maxAttendees: event.maxAttendees,

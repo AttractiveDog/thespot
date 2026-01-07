@@ -4,11 +4,13 @@ import { ModernButton } from '@/components/ui/modern-button';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { createEvent } from '@/lib/api';
+import { createEvent, uploadEventImages } from '@/lib/api';
+import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -29,6 +31,9 @@ export default function PostEventScreen() {
   const [eventDate, setEventDate] = useState(new Date());
   const [eventTime, setEventTime] = useState(new Date());
   const [eventTags, setEventTags] = useState('');
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+  const [eventLinks, setEventLinks] = useState<string[]>([]);
+  const [currentLink, setCurrentLink] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -93,6 +98,46 @@ export default function PostEventScreen() {
     });
   };
 
+  const pickImages = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission required', 'Please allow access to your photo library');
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsMultipleSelection: true,
+        quality: 0.8,
+        selectionLimit: 5 - selectedImages.length, // Max 5 images total
+      });
+
+      if (!result.canceled && result.assets) {
+        const newImages = result.assets.map(asset => asset.uri);
+        setSelectedImages(prev => [...prev, ...newImages].slice(0, 5));
+      }
+    } catch (error) {
+      console.error('Error picking images:', error);
+      Alert.alert('Error', 'Failed to pick images');
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setSelectedImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const addLink = () => {
+    if (currentLink.trim() && eventLinks.length < 5) {
+      setEventLinks(prev => [...prev, currentLink.trim()]);
+      setCurrentLink('');
+    }
+  };
+
+  const removeLink = (index: number) => {
+    setEventLinks(prev => prev.filter((_, i) => i !== index));
+  };
+
   const handlePostEvent = async () => {
     if (!eventTitle.trim() || !eventDescription.trim() || !eventLocation.trim()) {
       Alert.alert('Missing Information', 'Please fill in all required fields');
@@ -107,6 +152,13 @@ export default function PostEventScreen() {
     setIsLoading(true);
 
     try {
+      // Upload images first if any
+      let uploadedImageUrls: string[] = [];
+      if (selectedImages.length > 0) {
+        const uploadResult = await uploadEventImages(selectedImages, token);
+        uploadedImageUrls = uploadResult.urls;
+      }
+
       const eventDateTime = new Date(eventDate);
       const [timeString, period] = eventTime
         .toLocaleTimeString('en-US', {
@@ -135,6 +187,8 @@ export default function PostEventScreen() {
           hour12: true,
         }),
         tags: eventTags.trim(),
+        images: uploadedImageUrls.length > 0 ? uploadedImageUrls : undefined,
+        links: eventLinks.length > 0 ? eventLinks : undefined,
         isPublic: true,
       };
 
@@ -150,6 +204,9 @@ export default function PostEventScreen() {
             setEventDate(new Date());
             setEventTime(new Date());
             setEventTags('');
+            setSelectedImages([]);
+            setEventLinks([]);
+            setCurrentLink('');
             setLocationCoordinates(null);
           },
         },
@@ -351,7 +408,125 @@ export default function PostEventScreen() {
               />
             </View>
 
-            {/* Post Button */}
+            {/* Images & Media Section */}
+            <View style={styles.sectionHeader}>
+              <IconSymbol name="photo.fill" size={20} color={colors.primary} />
+              <ThemedText style={[styles.sectionTitle, { fontFamily: Fonts.displayRegular }]}>
+                Images & Links
+              </ThemedText>
+            </View>
+
+            {/* Image Upload */}
+            <View style={styles.inputGroup}>
+              <View style={styles.labelRow}>
+                <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Event Images (Optional)
+                </ThemedText>
+                <ThemedText style={[styles.inputHint, { color: colors.tabIconDefault }]}>
+                  {selectedImages.length}/5
+                </ThemedText>
+              </View>
+              
+              {selectedImages.length > 0 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.imagesPreview}>
+                  {selectedImages.map((uri, index) => (
+                    <View key={index} style={styles.imagePreviewContainer}>
+                      <Image source={{ uri }} style={styles.imagePreview} />
+                      <Pressable
+                        onPress={() => removeImage(index)}
+                        style={[styles.removeImageButton, { backgroundColor: colors.primary }]}
+                      >
+                        <IconSymbol name="xmark" size={16} color="white" />
+                      </Pressable>
+                    </View>
+                  ))}
+                </ScrollView>
+              )}
+
+              {selectedImages.length < 5 && (
+                <Pressable
+                  onPress={pickImages}
+                  style={[
+                    styles.uploadButton,
+                    {
+                      backgroundColor: colors.primary + '10',
+                      borderColor: colors.primary,
+                    },
+                  ]}
+                >
+                  <IconSymbol name="photo.badge.plus" size={24} color={colors.primary} />
+                  <ThemedText style={[styles.uploadButtonText, { color: colors.primary, fontFamily: Fonts.bodyBold }]}>
+                    {selectedImages.length === 0 ? 'Add Images' : 'Add More Images'}
+                  </ThemedText>
+                </Pressable>
+              )}
+            </View>
+
+            {/* Links */}
+            <View style={styles.inputGroup}>
+              <View style={styles.labelRow}>
+                <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Related Links (Optional)
+                </ThemedText>
+                <ThemedText style={[styles.inputHint, { color: colors.tabIconDefault }]}>
+                  {eventLinks.length}/5
+                </ThemedText>
+              </View>
+
+              {eventLinks.length > 0 && (
+                <View style={styles.linksList}>
+                  {eventLinks.map((link, index) => (
+                    <View key={index} style={[styles.linkItem, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <IconSymbol name="link" size={16} color={colors.primary} />
+                      <ThemedText style={[styles.linkText, { fontFamily: Fonts.body }]} numberOfLines={1}>
+                        {link}
+                      </ThemedText>
+                      <Pressable onPress={() => removeLink(index)} style={styles.removeLinkButton}>
+                        <IconSymbol name="xmark.circle.fill" size={20} color={colors.tabIconDefault} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {eventLinks.length < 5 && (
+                <View style={styles.linkInputRow}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      styles.linkInput,
+                      {
+                        color: colors.text,
+                        borderColor: colors.border,
+                        backgroundColor: colors.card,
+                      },
+                    ]}
+                    placeholder="https://example.com"
+                    placeholderTextColor={colors.tabIconDefault}
+                    value={currentLink}
+                    onChangeText={setCurrentLink}
+                    keyboardType="url"
+                    autoCapitalize="none"
+                    returnKeyType="done"
+                    onSubmitEditing={addLink}
+                  />
+                  <Pressable
+                    onPress={addLink}
+                    disabled={!currentLink.trim()}
+                    style={[
+                      styles.addLinkButton,
+                      {
+                        backgroundColor: currentLink.trim() ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <IconSymbol name="plus" size={20} color="white" />
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
+            {/* Post Button */
             <View style={styles.postButtonContainer}>
               <ModernButton
                 title={isLoading ? 'Posting...' : 'Post Event'}
@@ -819,5 +994,99 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  inputHint: {
+    fontSize: 12,
+    opacity: 0.6,
+  },
+  imagesPreview: {
+    marginBottom: 12,
+  },
+  imagePreviewContainer: {
+    position: 'relative',
+    marginRight: 12,
+  },
+  imagePreview: {
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    backgroundColor: '#f0f0f0',
+  },
+  removeImageButton: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 4,
+      },
+    }),
+  },
+  uploadButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    minHeight: 60,
+  },
+  uploadButtonText: {
+    fontSize: 16,
+  },
+  linksList: {
+    gap: 8,
+    marginBottom: 12,
+  },
+  linkItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  linkText: {
+    flex: 1,
+    fontSize: 14,
+  },
+  removeLinkButton: {
+    padding: 4,
+  },
+  linkInputRow: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+  },
+  linkInput: {
+    flex: 1,
+  },
+  addLinkButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

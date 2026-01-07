@@ -41,6 +41,8 @@ export interface CreateEventData {
   date: string; // ISO date string
   time: string;
   tags?: string;
+  images?: string[]; // Array of image URLs
+  links?: string[]; // Array of links
   maxAttendees?: number;
   isPublic?: boolean;
 }
@@ -57,6 +59,8 @@ export interface Event {
   date: string;
   time: string;
   tags: string[];
+  images?: string[]; // Array of image URLs
+  links?: string[]; // Array of links
   createdBy: {
     id: string;
     username: string;
@@ -217,6 +221,39 @@ export async function uploadProfilePicture(imageUri: string, token: string): Pro
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: 'Upload failed' }));
     throw new Error(error.error || 'Failed to upload image');
+  }
+
+  return res.json();
+}
+
+export async function uploadEventImages(imageUris: string[], token: string): Promise<{ urls: string[]; count: number }> {
+  const base = getBaseUrl();
+  const url = `${base}/upload/event-images`;
+
+  const formData = new FormData();
+
+  // Add all images to the form data
+  imageUris.forEach((imageUri, index) => {
+    const filename = imageUri.split('/').pop() || `event-${index}.jpg`;
+    const file = {
+      uri: imageUri,
+      name: filename,
+      type: 'image/jpeg',
+    } as any;
+    formData.append('images', file);
+  });
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: 'Upload failed' }));
+    throw new Error(error.error || 'Failed to upload images');
   }
 
   return res.json();
