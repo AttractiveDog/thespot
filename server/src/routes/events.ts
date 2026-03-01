@@ -1,43 +1,64 @@
-import { Router } from 'express';
-import { AuthenticatedRequest, requireAuth } from '../middleware/auth.js';
-import { Event } from '../models/Event.js';
+import { Router } from "express";
+import { AuthenticatedRequest, requireAuth } from "../middleware/auth.js";
+import { Event } from "../models/Event.js";
 
 const router = Router();
 
 // Create a new event
-router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
+router.post("/", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const { title, description, location, coordinates, date, time, tags, images, links, maxAttendees, isPublic } = req.body;
+    const {
+      title,
+      description,
+      location,
+      coordinates,
+      date,
+      time,
+      tags,
+      images,
+      links,
+      maxAttendees,
+      isPublic,
+    } = req.body;
 
     // Validate required fields
     if (!title || !description || !location || !date || !time) {
-      return res.status(400).json({ 
-        error: 'Title, description, location, date, and time are required' 
+      return res.status(400).json({
+        error: "Title, description, location, date, and time are required",
       });
     }
 
     // Validate coordinates if provided
     if (coordinates && (!coordinates.latitude || !coordinates.longitude)) {
-      return res.status(400).json({ 
-        error: 'Invalid coordinates provided' 
+      return res.status(400).json({
+        error: "Invalid coordinates provided",
       });
     }
 
     // Parse tags if provided as comma-separated string
     let parsedTags = [];
     if (tags) {
-      if (typeof tags === 'string') {
-        parsedTags = tags.split(',').map(tag => tag.trim()).filter(tag => tag.length > 0);
+      if (typeof tags === "string") {
+        parsedTags = tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter((tag) => tag.length > 0);
       } else if (Array.isArray(tags)) {
-        parsedTags = tags.filter(tag => tag && tag.trim().length > 0);
+        parsedTags = tags.filter((tag) => tag && tag.trim().length > 0);
       }
     }
 
     // Validate images if provided
-    const parsedImages = Array.isArray(images) ? images.filter(img => typeof img === 'string' && img.trim().length > 0) : [];
+    const parsedImages = Array.isArray(images)
+      ? images.filter((img) => typeof img === "string" && img.trim().length > 0)
+      : [];
 
     // Validate links if provided
-    const parsedLinks = Array.isArray(links) ? links.filter(link => typeof link === 'string' && link.trim().length > 0) : [];
+    const parsedLinks = Array.isArray(links)
+      ? links.filter(
+          (link) => typeof link === "string" && link.trim().length > 0,
+        )
+      : [];
 
     // Create the event
     const event = await Event.create({
@@ -56,10 +77,10 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
     });
 
     // Populate the createdBy field
-    await event.populate('createdBy', 'username displayName profilePicture');
+    await event.populate("createdBy", "username displayName profilePicture");
 
     return res.status(201).json({
-      message: 'Event created successfully',
+      message: "Event created successfully",
       event: {
         id: event._id,
         title: event.title,
@@ -76,25 +97,33 @@ router.post('/', requireAuth, async (req: AuthenticatedRequest, res) => {
         isPublic: event.isPublic,
         status: event.status,
         createdAt: event.createdAt,
-      }
+      },
     });
   } catch (error: any) {
-    console.error('Error creating event:', error);
-    return res.status(500).json({ 
-      error: 'Failed to create event',
-      details: error.message 
+    console.error("Error creating event:", error);
+    return res.status(500).json({
+      error: "Failed to create event",
+      details: error.message,
     });
   }
 });
 
 // Get all public events
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
-    const { page = 1, limit = 20, tags, search, latitude, longitude, radius } = req.query;
+    const {
+      page = 1,
+      limit = 20,
+      tags,
+      search,
+      latitude,
+      longitude,
+      radius,
+    } = req.query;
     const skip = (Number(page) - 1) * Number(limit);
 
     // Build query
-    const query: any = { isPublic: true, status: 'active' };
+    const query: any = { isPublic: true, status: "active" };
 
     // Filter by tags if provided
     if (tags) {
@@ -105,13 +134,13 @@ router.get('/', async (req, res) => {
     // Search in title and description
     if (search) {
       query.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } }
+        { title: { $regex: search, $options: "i" } },
+        { description: { $regex: search, $options: "i" } },
       ];
     }
 
     let events;
-    
+
     // If location and radius are provided, filter by distance
     if (latitude && longitude && radius) {
       const lat = parseFloat(latitude as string);
@@ -120,29 +149,33 @@ router.get('/', async (req, res) => {
 
       // Find all events matching the query
       const allEvents = await Event.find(query)
-        .populate('createdBy', 'username displayName profilePicture')
+        .populate("createdBy", "username displayName profilePicture")
         .sort({ createdAt: -1 });
 
       // Calculate distance and filter
       events = allEvents
         .map((event: any) => {
-          if (!event.coordinates || !event.coordinates.latitude || !event.coordinates.longitude) {
+          if (
+            !event.coordinates ||
+            !event.coordinates.latitude ||
+            !event.coordinates.longitude
+          ) {
             return null;
           }
-          
+
           // Calculate distance using Haversine formula
           const distance = calculateDistance(
             lat,
             lng,
             event.coordinates.latitude,
-            event.coordinates.longitude
+            event.coordinates.longitude,
           );
-          
+
           const eventObj = event.toObject();
           return {
             ...eventObj,
             id: eventObj._id.toString(),
-            distance: parseFloat(distance.toFixed(2))
+            distance: parseFloat(distance.toFixed(2)),
           };
         })
         .filter((event: any) => event && event.distance <= radiusInKm)
@@ -150,22 +183,24 @@ router.get('/', async (req, res) => {
         .slice(skip, skip + Number(limit));
     } else {
       const rawEvents = await Event.find(query)
-        .populate('createdBy', 'username displayName profilePicture')
+        .populate("createdBy", "username displayName profilePicture")
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(Number(limit));
-      
+
       // Transform _id to id for consistency
       events = rawEvents.map((event: any) => {
         const eventObj = event.toObject();
         return {
           ...eventObj,
-          id: eventObj._id.toString()
+          id: eventObj._id.toString(),
         };
       });
     }
 
-    const total = Array.isArray(events) ? events.length : await Event.countDocuments(query);
+    const total = Array.isArray(events)
+      ? events.length
+      : await Event.countDocuments(query);
 
     return res.json({
       events,
@@ -173,32 +208,39 @@ router.get('/', async (req, res) => {
         page: Number(page),
         limit: Number(limit),
         total,
-        pages: Math.ceil(total / Number(limit))
-      }
+        pages: Math.ceil(total / Number(limit)),
+      },
     });
   } catch (error: any) {
-    console.error('Error fetching events:', error);
-    return res.status(500).json({ 
-      error: 'Failed to fetch events',
-      details: error.message 
+    console.error("Error fetching events:", error);
+    return res.status(500).json({
+      error: "Failed to fetch events",
+      details: error.message,
     });
   }
 });
 
 // Helper function to calculate distance between two coordinates using Haversine formula
-function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+function calculateDistance(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
   const R = 6371; // Earth's radius in kilometers
   const dLat = toRadians(lat2 - lat1);
   const dLon = toRadians(lon2 - lon1);
-  
-  const a = 
+
+  const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
-    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   const distance = R * c;
-  
+
   return distance;
 }
 
@@ -207,150 +249,275 @@ function toRadians(degrees: number): number {
 }
 
 // Get a specific event by ID
-router.get('/:id', async (req, res) => {
+router.get("/:id", async (req, res) => {
   try {
     const event = await Event.findById(req.params.id)
-      .populate('createdBy', 'username displayName profilePicture')
-      .populate('attendees', 'username displayName profilePicture');
+      .populate("createdBy", "username displayName profilePicture")
+      .populate("attendees", "username displayName profilePicture");
 
     if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
+      return res.status(404).json({ error: "Event not found" });
     }
 
     const eventObj = event.toObject();
-    return res.json({ 
+    return res.json({
       event: {
         ...eventObj,
-        id: eventObj._id.toString()
-      }
+        id: (eventObj as any)._id.toString(),
+      },
     });
   } catch (error: any) {
-    console.error('Error fetching event:', error);
-    return res.status(500).json({ 
-      error: 'Failed to fetch event',
-      details: error.message 
+    console.error("Error fetching event:", error);
+    return res.status(500).json({
+      error: "Failed to fetch event",
+      details: error.message,
     });
   }
 });
 
 // Join an event
-router.post('/:id/join', requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const event = await Event.findById(req.params.id);
-    
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
+router.post(
+  "/:id/join",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const event = await Event.findById(req.params.id);
+
+      if (!event) {
+        return res.status(404).json({ error: "Event not found" });
+      }
+
+      if (event.status !== "active") {
+        return res.status(400).json({ error: "Event is not active" });
+      }
+
+      // Check if user is already attending
+      if ((event.attendees as any[]).includes(req.userId)) {
+        return res
+          .status(400)
+          .json({ error: "You are already attending this event" });
+      }
+
+      // Check max attendees limit
+      if (event.maxAttendees && event.attendees.length >= event.maxAttendees) {
+        return res.status(400).json({ error: "Event is at maximum capacity" });
+      }
+
+      // Add user to attendees
+      (event.attendees as any[]).push(req.userId);
+      await event.save();
+
+      return res.json({
+        message: "Successfully joined event",
+        attendeesCount: event.attendees.length,
+      });
+    } catch (error: any) {
+      console.error("Error joining event:", error);
+      return res.status(500).json({
+        error: "Failed to join event",
+        details: error.message,
+      });
     }
-
-    if (event.status !== 'active') {
-      return res.status(400).json({ error: 'Event is not active' });
-    }
-
-    // Check if user is already attending
-    if (event.attendees.includes(req.userId)) {
-      return res.status(400).json({ error: 'You are already attending this event' });
-    }
-
-    // Check max attendees limit
-    if (event.maxAttendees && event.attendees.length >= event.maxAttendees) {
-      return res.status(400).json({ error: 'Event is at maximum capacity' });
-    }
-
-    // Add user to attendees
-    event.attendees.push(req.userId);
-    await event.save();
-
-    return res.json({ 
-      message: 'Successfully joined event',
-      attendeesCount: event.attendees.length 
-    });
-  } catch (error: any) {
-    console.error('Error joining event:', error);
-    return res.status(500).json({ 
-      error: 'Failed to join event',
-      details: error.message 
-    });
-  }
-});
+  },
+);
 
 // Leave an event
-router.post('/:id/leave', requireAuth, async (req: AuthenticatedRequest, res) => {
-  try {
-    const event = await Event.findById(req.params.id);
-    
-    if (!event) {
-      return res.status(404).json({ error: 'Event not found' });
+router.post(
+  "/:id/leave",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const event = await Event.findById(req.params.id);
+
+      if (!event) {
+        return res.status(404).json({ error: "Event not found" });
+      }
+
+      // Remove user from attendees
+      event.attendees = event.attendees.filter(
+        (attendeeId: any) => attendeeId.toString() !== req.userId,
+      );
+      await event.save();
+
+      return res.json({
+        message: "Successfully left event",
+        attendeesCount: event.attendees.length,
+      });
+    } catch (error: any) {
+      console.error("Error leaving event:", error);
+      return res.status(500).json({
+        error: "Failed to leave event",
+        details: error.message,
+      });
     }
-
-    // Remove user from attendees
-    event.attendees = event.attendees.filter(
-      (attendeeId: any) => attendeeId.toString() !== req.userId
-    );
-    await event.save();
-
-    return res.json({ 
-      message: 'Successfully left event',
-      attendeesCount: event.attendees.length 
-    });
-  } catch (error: any) {
-    console.error('Error leaving event:', error);
-    return res.status(500).json({ 
-      error: 'Failed to leave event',
-      details: error.message 
-    });
-  }
-});
+  },
+);
 
 // Get user's created events
-router.get('/user/created', requireAuth, async (req: AuthenticatedRequest, res) => {
+router.get(
+  "/user/created",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawEvents = await Event.find({ createdBy: req.userId })
+        .populate("attendees", "username displayName profilePicture")
+        .sort({ createdAt: -1 });
+
+      const events = rawEvents.map((event: any) => {
+        const eventObj = event.toObject();
+        return {
+          ...eventObj,
+          id: eventObj._id.toString(),
+        };
+      });
+
+      return res.json({ events });
+    } catch (error: any) {
+      console.error("Error fetching user events:", error);
+      return res.status(500).json({
+        error: "Failed to fetch user events",
+        details: error.message,
+      });
+    }
+  },
+);
+
+// Get user's joined events
+router.get(
+  "/user/attending",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawEvents = await Event.find({
+        attendees: req.userId,
+        status: "active",
+      })
+        .populate("createdBy", "username displayName profilePicture")
+        .sort({ date: 1 });
+
+      const events = rawEvents.map((event: any) => {
+        const eventObj = event.toObject();
+        return {
+          ...eventObj,
+          id: eventObj._id.toString(),
+        };
+      });
+
+      return res.json({ events });
+    } catch (error: any) {
+      console.error("Error fetching attending events:", error);
+      return res.status(500).json({
+        error: "Failed to fetch attending events",
+        details: error.message,
+      });
+    }
+  },
+);
+
+// Update an event
+router.put("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const rawEvents = await Event.find({ createdBy: req.userId })
-      .populate('attendees', 'username displayName profilePicture')
-      .sort({ createdAt: -1 });
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: "Event not found" });
+    }
 
-    const events = rawEvents.map((event: any) => {
-      const eventObj = event.toObject();
-      return {
-        ...eventObj,
-        id: eventObj._id.toString()
-      };
-    });
+    if (event.createdBy.toString() !== req.userId) {
+      return res
+        .status(403)
+        .json({ error: "Not authorized to update this event" });
+    }
 
-    return res.json({ events });
+    const {
+      title,
+      description,
+      location,
+      coordinates,
+      date,
+      time,
+      tags,
+      images,
+      links,
+      maxAttendees,
+      isPublic,
+      status,
+    } = req.body;
+
+    // Validate coordinates if provided
+    if (coordinates && (!coordinates.latitude || !coordinates.longitude)) {
+      return res.status(400).json({ error: "Invalid coordinates provided" });
+    }
+
+    // Parse tags if provided
+    let parsedTags = event.tags;
+    if (tags !== undefined) {
+      if (typeof tags === "string") {
+        parsedTags = tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter((tag) => tag.length > 0);
+      } else if (Array.isArray(tags)) {
+        parsedTags = tags.filter((tag) => tag && tag.trim().length > 0);
+      } else {
+        parsedTags = [];
+      }
+    }
+
+    // Assign updates
+    if (title) event.title = title.trim();
+    if (description) event.description = description.trim();
+    if (location) event.location = location.trim();
+    if (coordinates !== undefined) event.coordinates = coordinates || null;
+    if (date) event.date = new Date(date);
+    if (time) event.time = time.trim();
+    if (tags !== undefined) event.tags = parsedTags;
+    if (images !== undefined)
+      event.images = Array.isArray(images)
+        ? images.filter(
+            (img) => typeof img === "string" && img.trim().length > 0,
+          )
+        : [];
+    if (links !== undefined)
+      event.links = Array.isArray(links)
+        ? links.filter(
+            (link) => typeof link === "string" && link.trim().length > 0,
+          )
+        : [];
+    if (maxAttendees !== undefined) event.maxAttendees = maxAttendees || null;
+    if (isPublic !== undefined) event.isPublic = isPublic;
+    if (status !== undefined) event.status = status;
+
+    await event.save();
+    return res.json({ message: "Event updated successfully", event });
   } catch (error: any) {
-    console.error('Error fetching user events:', error);
-    return res.status(500).json({ 
-      error: 'Failed to fetch user events',
-      details: error.message 
-    });
+    console.error("Error updating event:", error);
+    return res
+      .status(500)
+      .json({ error: "Failed to update event", details: error.message });
   }
 });
 
-// Get user's joined events
-router.get('/user/attending', requireAuth, async (req: AuthenticatedRequest, res) => {
+// Delete an event
+router.delete("/:id", requireAuth, async (req: AuthenticatedRequest, res) => {
   try {
-    const rawEvents = await Event.find({ 
-      attendees: req.userId,
-      status: 'active'
-    })
-      .populate('createdBy', 'username displayName profilePicture')
-      .sort({ date: 1 });
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: "Event not found" });
+    }
 
-    const events = rawEvents.map((event: any) => {
-      const eventObj = event.toObject();
-      return {
-        ...eventObj,
-        id: eventObj._id.toString()
-      };
-    });
+    if (event.createdBy.toString() !== req.userId) {
+      return res
+        .status(403)
+        .json({ error: "Not authorized to delete this event" });
+    }
 
-    return res.json({ events });
+    await event.deleteOne();
+    return res.json({ message: "Event deleted successfully" });
   } catch (error: any) {
-    console.error('Error fetching attending events:', error);
-    return res.status(500).json({ 
-      error: 'Failed to fetch attending events',
-      details: error.message 
-    });
+    console.error("Error deleting event:", error);
+    return res
+      .status(500)
+      .json({ error: "Failed to delete event", details: error.message });
   }
 });
 

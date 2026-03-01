@@ -221,7 +221,7 @@ export default function PostEventScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Header */}
+      
       <View style={[styles.header, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
         <View>
           <ThemedText style={styles.headerTitle} type="title">Create Event</ThemedText>
@@ -243,7 +243,7 @@ export default function PostEventScreen() {
       >
 
         <View style={styles.contentContainer}>
-          {/* Form Section */}
+        
           <View style={styles.formSection}>
             <View style={styles.sectionHeader}>
               <IconSymbol name="doc.text.fill" size={20} color={colors.primary} />
@@ -408,7 +408,7 @@ export default function PostEventScreen() {
               />
             </View>
 
-            {/* Images & Media Section */}
+          
             <View style={styles.sectionHeader}>
               <IconSymbol name="photo.fill" size={20} color={colors.primary} />
               <ThemedText style={[styles.sectionTitle, { fontFamily: Fonts.displayRegular }]}>
@@ -416,7 +416,7 @@ export default function PostEventScreen() {
               </ThemedText>
             </View>
 
-            {/* Image Upload */}
+            
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
@@ -462,7 +462,7 @@ export default function PostEventScreen() {
               )}
             </View>
 
-            {/* Links */}
+          
             <View style={styles.inputGroup}>
               <View style={styles.labelRow}>
                 <ThemedText style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}>
@@ -526,7 +526,7 @@ export default function PostEventScreen() {
               )}
             </View>
 
-            {/* Post Button */
+            
             <View style={styles.postButtonContainer}>
               <ModernButton
                 title={isLoading ? 'Posting...' : 'Post Event'}
@@ -540,7 +540,7 @@ export default function PostEventScreen() {
             </View>
           </View>
 
-          {/* Tips Section */}
+          
           <View
             style={[
               styles.tipsCard,
@@ -573,208 +573,208 @@ export default function PostEventScreen() {
             </View>
           </View>
         </View>
-
-        {/* Date Picker Modal */}
-        <Modal visible={showDatePicker} transparent animationType="fade">
-          <Pressable style={styles.modalOverlay} onPress={() => setShowDatePicker(false)}>
-            <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
-              <View style={styles.modalHeader}>
-                <IconSymbol name="calendar" size={24} color={colors.primary} />
-                <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
-                  Select Date
-                </ThemedText>
-              </View>
-
-              <View style={styles.datePickerContainer}>
-                <View style={styles.datePickerRow}>
-                  <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
-                    Month
-                  </ThemedText>
-                  <TextInput
-                    value={(eventDate.getMonth() + 1).toString().padStart(2, '0')}
-                    onChangeText={(text) => {
-                      const month = parseInt(text) - 1;
-                      if (month >= 0 && month <= 11) {
-                        const newDate = new Date(eventDate);
-                        newDate.setMonth(month);
-                        setEventDate(newDate);
-                      }
-                    }}
-                    style={[
-                      styles.datePickerInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.primary,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                    keyboardType="numeric"
-                    maxLength={2}
-                  />
-                </View>
-
-                <View style={styles.datePickerRow}>
-                  <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
-                    Day
-                  </ThemedText>
-                  <TextInput
-                    value={eventDate.getDate().toString().padStart(2, '0')}
-                    onChangeText={(text) => {
-                      const day = parseInt(text);
-                      if (day >= 1 && day <= 31) {
-                        const newDate = new Date(eventDate);
-                        newDate.setDate(day);
-                        setEventDate(newDate);
-                      }
-                    }}
-                    style={[
-                      styles.datePickerInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.primary,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                    keyboardType="numeric"
-                    maxLength={2}
-                  />
-                </View>
-
-                <View style={styles.datePickerRow}>
-                  <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
-                    Year
-                  </ThemedText>
-                  <TextInput
-                    value={eventDate.getFullYear().toString()}
-                    onChangeText={(text) => {
-                      const year = parseInt(text);
-                      if (year >= new Date().getFullYear()) {
-                        const newDate = new Date(eventDate);
-                        newDate.setFullYear(year);
-                        setEventDate(newDate);
-                      }
-                    }}
-                    style={[
-                      styles.datePickerInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.primary,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                    keyboardType="numeric"
-                    maxLength={4}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.modalActions}>
-                <ModernButton
-                  title="Cancel"
-                  onPress={() => setShowDatePicker(false)}
-                  variant="secondary"
-                  size="medium"
-                  style={styles.modalButton}
-                />
-                <ModernButton
-                  title="Done"
-                  onPress={() => setShowDatePicker(false)}
-                  variant="primary"
-                  size="medium"
-                  style={[styles.modalButton, { backgroundColor: colors.primary }]}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-
-        {/* Time Picker Modal */}
-        <Modal visible={showTimePicker} transparent animationType="fade">
-          <Pressable style={styles.modalOverlay} onPress={() => setShowTimePicker(false)}>
-            <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
-              <View style={styles.modalHeader}>
-                <IconSymbol name="clock.fill" size={24} color={colors.primary} />
-                <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
-                  Select Time
-                </ThemedText>
-              </View>
-
-              <View style={styles.datePickerContainer}>
-                <View style={styles.datePickerRow}>
-                  <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
-                    Hour
-                  </ThemedText>
-                  <TextInput
-                    value={eventTime.getHours().toString().padStart(2, '0')}
-                    onChangeText={(text) => {
-                      const hour = parseInt(text);
-                      if (hour >= 0 && hour <= 23) {
-                        const newTime = new Date(eventTime);
-                        newTime.setHours(hour);
-                        setEventTime(newTime);
-                      }
-                    }}
-                    style={[
-                      styles.datePickerInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.primary,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                    keyboardType="numeric"
-                    maxLength={2}
-                  />
-                </View>
-
-                <View style={styles.datePickerRow}>
-                  <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
-                    Minute
-                  </ThemedText>
-                  <TextInput
-                    value={eventTime.getMinutes().toString().padStart(2, '0')}
-                    onChangeText={(text) => {
-                      const minute = parseInt(text);
-                      if (minute >= 0 && minute <= 59) {
-                        const newTime = new Date(eventTime);
-                        newTime.setMinutes(minute);
-                        setEventTime(newTime);
-                      }
-                    }}
-                    style={[
-                      styles.datePickerInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.primary,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                    keyboardType="numeric"
-                    maxLength={2}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.modalActions}>
-                <ModernButton
-                  title="Cancel"
-                  onPress={() => setShowTimePicker(false)}
-                  variant="secondary"
-                  size="medium"
-                  style={styles.modalButton}
-                />
-                <ModernButton
-                  title="Done"
-                  onPress={() => setShowTimePicker(false)}
-                  variant="primary"
-                  size="medium"
-                  style={[styles.modalButton, { backgroundColor: colors.primary }]}
-                />
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
       </ScrollView>
+
+      
+      <Modal visible={showDatePicker} transparent animationType="fade">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowDatePicker(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <IconSymbol name="calendar" size={24} color={colors.primary} />
+              <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
+                Select Date
+              </ThemedText>
+            </View>
+
+            <View style={styles.datePickerContainer}>
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Month
+                </ThemedText>
+                <TextInput
+                  value={(eventDate.getMonth() + 1).toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const month = parseInt(text) - 1;
+                    if (month >= 0 && month <= 11) {
+                      const newDate = new Date(eventDate);
+                      newDate.setMonth(month);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Day
+                </ThemedText>
+                <TextInput
+                  value={eventDate.getDate().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const day = parseInt(text);
+                    if (day >= 1 && day <= 31) {
+                      const newDate = new Date(eventDate);
+                      newDate.setDate(day);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Year
+                </ThemedText>
+                <TextInput
+                  value={eventDate.getFullYear().toString()}
+                  onChangeText={(text) => {
+                    const year = parseInt(text);
+                    if (year >= new Date().getFullYear()) {
+                      const newDate = new Date(eventDate);
+                      newDate.setFullYear(year);
+                      setEventDate(newDate);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={4}
+                />
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <ModernButton
+                title="Cancel"
+                onPress={() => setShowDatePicker(false)}
+                variant="secondary"
+                size="medium"
+                style={styles.modalButton}
+              />
+              <ModernButton
+                title="Done"
+                onPress={() => setShowDatePicker(false)}
+                variant="primary"
+                size="medium"
+                style={[styles.modalButton, { backgroundColor: colors.primary }]}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+    
+      <Modal visible={showTimePicker} transparent animationType="fade">
+        <Pressable style={styles.modalOverlay} onPress={() => setShowTimePicker(false)}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+            <View style={styles.modalHeader}>
+              <IconSymbol name="clock.fill" size={24} color={colors.primary} />
+              <ThemedText style={[styles.modalTitle, { fontFamily: Fonts.displayRegular }]}>
+                Select Time
+              </ThemedText>
+            </View>
+
+            <View style={styles.datePickerContainer}>
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Hour
+                </ThemedText>
+                <TextInput
+                  value={eventTime.getHours().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const hour = parseInt(text);
+                    if (hour >= 0 && hour <= 23) {
+                      const newTime = new Date(eventTime);
+                      newTime.setHours(hour);
+                      setEventTime(newTime);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+
+              <View style={styles.datePickerRow}>
+                <ThemedText style={[styles.datePickerLabel, { fontFamily: Fonts.bodyBold }]}>
+                  Minute
+                </ThemedText>
+                <TextInput
+                  value={eventTime.getMinutes().toString().padStart(2, '0')}
+                  onChangeText={(text) => {
+                    const minute = parseInt(text);
+                    if (minute >= 0 && minute <= 59) {
+                      const newTime = new Date(eventTime);
+                      newTime.setMinutes(minute);
+                      setEventTime(newTime);
+                    }
+                  }}
+                  style={[
+                    styles.datePickerInput,
+                    {
+                      color: colors.text,
+                      borderColor: colors.primary,
+                      backgroundColor: colors.background,
+                    },
+                  ]}
+                  keyboardType="numeric"
+                  maxLength={2}
+                />
+              </View>
+            </View>
+
+            <View style={styles.modalActions}>
+              <ModernButton
+                title="Cancel"
+                onPress={() => setShowTimePicker(false)}
+                variant="secondary"
+                size="medium"
+                style={styles.modalButton}
+              />
+              <ModernButton
+                title="Done"
+                onPress={() => setShowTimePicker(false)}
+                variant="primary"
+                size="medium"
+                style={[styles.modalButton, { backgroundColor: colors.primary }]}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
