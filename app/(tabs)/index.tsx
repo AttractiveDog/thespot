@@ -187,20 +187,28 @@ export default function HomeScreen() {
               : "Getting your location..."}
           </ThemedText>
         </View>
-        <TouchableOpacity
-          style={[styles.filterButton, { backgroundColor: colors.background }]}
-          onPress={() => {
-            setTempRadius(radius);
-            setTempTags(selectedTags.join(", "));
-            setFilterModalVisible(true);
-          }}
-        >
-          <IconSymbol
-            name="slider.horizontal.3"
-            size={24}
-            color={colors.text}
-          />
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: colors.background }]}
+            onPress={() => router.push("/notifications")}
+          >
+            <IconSymbol name="bell.fill" size={24} color={colors.text} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: colors.background }]}
+            onPress={() => {
+              setTempRadius(radius);
+              setTempTags(selectedTags.join(", "));
+              setFilterModalVisible(true);
+            }}
+          >
+            <IconSymbol
+              name="slider.horizontal.3"
+              size={24}
+              color={colors.text}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Active Filters */}
@@ -579,6 +587,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     opacity: 0.6,
     marginTop: 4,
+  },
+  headerRight: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  iconButton: {
+    padding: 10,
+    borderRadius: 12,
   },
   filterButton: {
     padding: 10,

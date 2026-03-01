@@ -79,6 +79,26 @@ router.post("/", requireAuth, async (req: AuthenticatedRequest, res) => {
     // Populate the createdBy field
     await event.populate("createdBy", "username displayName profilePicture");
 
+    // NOTIFY ALL OTHER USERS about the new event
+    try {
+      const { User } = await import("../models/User.js");
+      const Notification = (await import("../models/Notification.js")).default;
+      const otherUsers = await User.find({ _id: { $ne: req.userId } }, "_id");
+      const notificationDocs = otherUsers.map((user) => ({
+        recipient: user._id,
+        sender: req.userId,
+        event: event._id,
+        type: "NEW_NEARBY_EVENT",
+        title: "New Event Nearby",
+        message: `A new event "${event.title}" was just posted!`,
+      }));
+      if (notificationDocs.length > 0) {
+        await Notification.insertMany(notificationDocs);
+      }
+    } catch (notifErr) {
+      console.error("Error sending new event notifications:", notifErr);
+    }
+
     return res.status(201).json({
       message: "Event created successfully",
       event: {
@@ -306,6 +326,24 @@ router.post(
       // Add user to attendees
       (event.attendees as any[]).push(req.userId);
       await event.save();
+
+      // NOTIFY THE CREATOR that someone joined
+      if (event.createdBy.toString() !== req.userId) {
+        try {
+          const Notification = (await import("../models/Notification.js"))
+            .default;
+          await Notification.create({
+            recipient: event.createdBy,
+            sender: req.userId,
+            event: event._id,
+            type: "EVENT_JOINED",
+            title: "Someone joined your event",
+            message: `A new user just joined your event "${event.title}".`,
+          });
+        } catch (notifErr) {
+          console.error("Error creating EVENT_JOINED notification:", notifErr);
+        }
+      }
 
       return res.json({
         message: "Successfully joined event",

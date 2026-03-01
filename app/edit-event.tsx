@@ -5,6 +5,7 @@ import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { getEvent, updateEvent, uploadEventImages } from "@/lib/api";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -793,257 +794,141 @@ export default function EditEventScreen() {
         </View>
       </ScrollView>
 
-      <Modal visible={showDatePicker} transparent animationType="fade">
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setShowDatePicker(false)}
-        >
-          <Pressable
-            style={styles.modalContent}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={styles.modalHeader}>
-              <IconSymbol name="calendar" size={24} color={colors.primary} />
-              <ThemedText
-                style={[
-                  styles.modalTitle,
-                  { fontFamily: Fonts.displayRegular },
-                ]}
+      {showDatePicker &&
+        (Platform.OS === "ios" ? (
+          <Modal visible={showDatePicker} transparent animationType="fade">
+            <Pressable
+              style={styles.modalOverlay}
+              onPress={() => setShowDatePicker(false)}
+            >
+              <Pressable
+                style={styles.modalContent}
+                onPress={(e) => e.stopPropagation()}
               >
-                Select Date
-              </ThemedText>
-            </View>
+                <View style={styles.modalHeader}>
+                  <IconSymbol
+                    name="calendar"
+                    size={24}
+                    color={colors.primary}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.modalTitle,
+                      { fontFamily: Fonts.displayRegular },
+                    ]}
+                  >
+                    Select Date
+                  </ThemedText>
+                </View>
 
-            <View style={styles.datePickerContainer}>
-              <View style={styles.datePickerRow}>
-                <ThemedText
-                  style={[
-                    styles.datePickerLabel,
-                    { fontFamily: Fonts.bodyBold },
-                  ]}
+                <View style={{ alignItems: "center", marginVertical: 20 }}>
+                  <DateTimePicker
+                    value={eventDate}
+                    mode="date"
+                    display="spinner"
+                    textColor={colors.text}
+                    onChange={(event: any, date?: Date) => {
+                      if (date) setEventDate(date);
+                    }}
+                  />
+                </View>
+
+                <View
+                  style={[styles.modalActions, { justifyContent: "center" }]}
                 >
-                  Month
-                </ThemedText>
-                <TextInput
-                  value={(eventDate.getMonth() + 1).toString().padStart(2, "0")}
-                  onChangeText={(text) => {
-                    const month = parseInt(text) - 1;
-                    if (month >= 0 && month <= 11) {
-                      const newDate = new Date(eventDate);
-                      newDate.setMonth(month);
-                      setEventDate(newDate);
-                    }
-                  }}
-                  style={[
-                    styles.datePickerInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.primary,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
-                  keyboardType="numeric"
-                  maxLength={2}
-                />
-              </View>
+                  <ModernButton
+                    title="Done"
+                    onPress={() => setShowDatePicker(false)}
+                    variant="primary"
+                    size="medium"
+                    style={[
+                      styles.modalButton,
+                      { backgroundColor: colors.primary, width: "100%" },
+                    ]}
+                  />
+                </View>
+              </Pressable>
+            </Pressable>
+          </Modal>
+        ) : (
+          <DateTimePicker
+            value={eventDate}
+            mode="date"
+            display="default"
+            onChange={(event: any, date?: Date) => {
+              setShowDatePicker(false);
+              if (date) setEventDate(date);
+            }}
+          />
+        ))}
 
-              <View style={styles.datePickerRow}>
-                <ThemedText
-                  style={[
-                    styles.datePickerLabel,
-                    { fontFamily: Fonts.bodyBold },
-                  ]}
-                >
-                  Day
-                </ThemedText>
-                <TextInput
-                  value={eventDate.getDate().toString().padStart(2, "0")}
-                  onChangeText={(text) => {
-                    const day = parseInt(text);
-                    if (day >= 1 && day <= 31) {
-                      const newDate = new Date(eventDate);
-                      newDate.setDate(day);
-                      setEventDate(newDate);
-                    }
-                  }}
-                  style={[
-                    styles.datePickerInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.primary,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
-                  keyboardType="numeric"
-                  maxLength={2}
-                />
-              </View>
-
-              <View style={styles.datePickerRow}>
-                <ThemedText
-                  style={[
-                    styles.datePickerLabel,
-                    { fontFamily: Fonts.bodyBold },
-                  ]}
-                >
-                  Year
-                </ThemedText>
-                <TextInput
-                  value={eventDate.getFullYear().toString()}
-                  onChangeText={(text) => {
-                    const year = parseInt(text);
-                    if (year >= new Date().getFullYear()) {
-                      const newDate = new Date(eventDate);
-                      newDate.setFullYear(year);
-                      setEventDate(newDate);
-                    }
-                  }}
-                  style={[
-                    styles.datePickerInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.primary,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
-                  keyboardType="numeric"
-                  maxLength={4}
-                />
-              </View>
-            </View>
-
-            <View style={styles.modalActions}>
-              <ModernButton
-                title="Cancel"
-                onPress={() => setShowDatePicker(false)}
-                variant="secondary"
-                size="medium"
-                style={styles.modalButton}
-              />
-              <ModernButton
-                title="Done"
-                onPress={() => setShowDatePicker(false)}
-                variant="primary"
-                size="medium"
-                style={[
-                  styles.modalButton,
-                  { backgroundColor: colors.primary },
-                ]}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={showTimePicker} transparent animationType="fade">
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setShowTimePicker(false)}
-        >
-          <Pressable
-            style={styles.modalContent}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={styles.modalHeader}>
-              <IconSymbol name="clock.fill" size={24} color={colors.primary} />
-              <ThemedText
-                style={[
-                  styles.modalTitle,
-                  { fontFamily: Fonts.displayRegular },
-                ]}
+      {showTimePicker &&
+        (Platform.OS === "ios" ? (
+          <Modal visible={showTimePicker} transparent animationType="fade">
+            <Pressable
+              style={styles.modalOverlay}
+              onPress={() => setShowTimePicker(false)}
+            >
+              <Pressable
+                style={styles.modalContent}
+                onPress={(e) => e.stopPropagation()}
               >
-                Select Time
-              </ThemedText>
-            </View>
+                <View style={styles.modalHeader}>
+                  <IconSymbol
+                    name="clock.fill"
+                    size={24}
+                    color={colors.primary}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.modalTitle,
+                      { fontFamily: Fonts.displayRegular },
+                    ]}
+                  >
+                    Select Time
+                  </ThemedText>
+                </View>
 
-            <View style={styles.datePickerContainer}>
-              <View style={styles.datePickerRow}>
-                <ThemedText
-                  style={[
-                    styles.datePickerLabel,
-                    { fontFamily: Fonts.bodyBold },
-                  ]}
+                <View style={{ alignItems: "center", marginVertical: 20 }}>
+                  <DateTimePicker
+                    value={eventTime}
+                    mode="time"
+                    display="spinner"
+                    textColor={colors.text}
+                    onChange={(event: any, time?: Date) => {
+                      if (time) setEventTime(time);
+                    }}
+                  />
+                </View>
+
+                <View
+                  style={[styles.modalActions, { justifyContent: "center" }]}
                 >
-                  Hour
-                </ThemedText>
-                <TextInput
-                  value={eventTime.getHours().toString().padStart(2, "0")}
-                  onChangeText={(text) => {
-                    const hour = parseInt(text);
-                    if (hour >= 0 && hour <= 23) {
-                      const newTime = new Date(eventTime);
-                      newTime.setHours(hour);
-                      setEventTime(newTime);
-                    }
-                  }}
-                  style={[
-                    styles.datePickerInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.primary,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
-                  keyboardType="numeric"
-                  maxLength={2}
-                />
-              </View>
-
-              <View style={styles.datePickerRow}>
-                <ThemedText
-                  style={[
-                    styles.datePickerLabel,
-                    { fontFamily: Fonts.bodyBold },
-                  ]}
-                >
-                  Minute
-                </ThemedText>
-                <TextInput
-                  value={eventTime.getMinutes().toString().padStart(2, "0")}
-                  onChangeText={(text) => {
-                    const minute = parseInt(text);
-                    if (minute >= 0 && minute <= 59) {
-                      const newTime = new Date(eventTime);
-                      newTime.setMinutes(minute);
-                      setEventTime(newTime);
-                    }
-                  }}
-                  style={[
-                    styles.datePickerInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.primary,
-                      backgroundColor: colors.background,
-                    },
-                  ]}
-                  keyboardType="numeric"
-                  maxLength={2}
-                />
-              </View>
-            </View>
-
-            <View style={styles.modalActions}>
-              <ModernButton
-                title="Cancel"
-                onPress={() => setShowTimePicker(false)}
-                variant="secondary"
-                size="medium"
-                style={styles.modalButton}
-              />
-              <ModernButton
-                title="Done"
-                onPress={() => setShowTimePicker(false)}
-                variant="primary"
-                size="medium"
-                style={[
-                  styles.modalButton,
-                  { backgroundColor: colors.primary },
-                ]}
-              />
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+                  <ModernButton
+                    title="Done"
+                    onPress={() => setShowTimePicker(false)}
+                    variant="primary"
+                    size="medium"
+                    style={[
+                      styles.modalButton,
+                      { backgroundColor: colors.primary, width: "100%" },
+                    ]}
+                  />
+                </View>
+              </Pressable>
+            </Pressable>
+          </Modal>
+        ) : (
+          <DateTimePicker
+            value={eventTime}
+            mode="time"
+            display="default"
+            onChange={(event: any, time?: Date) => {
+              setShowTimePicker(false);
+              if (time) setEventTime(time);
+            }}
+          />
+        ))}
     </View>
   );
 }

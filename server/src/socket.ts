@@ -1,9 +1,9 @@
-import { Server as HTTPServer } from 'http';
-import jwt from 'jsonwebtoken';
-import { Server } from 'socket.io';
-import { env } from './config/env.js';
-import { ChatMessage } from './models/ChatMessage.js';
-import { User } from './models/User.js';
+import { Server as HTTPServer } from "http";
+import jwt from "jsonwebtoken";
+import { Server } from "socket.io";
+import { env } from "./config/env.js";
+import { ChatMessage } from "./models/ChatMessage.js";
+import { User } from "./models/User.js";
 
 interface SocketUser {
   userId: string;
@@ -19,7 +19,7 @@ interface ChatMessageData {
 export function setupSocket(httpServer: HTTPServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: env.corsOrigin === '*' ? true : env.corsOrigin,
+      origin: env.corsOrigin === "*" ? true : env.corsOrigin,
       credentials: true,
     },
   });
@@ -28,18 +28,20 @@ export function setupSocket(httpServer: HTTPServer) {
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth.token;
-      
+
       if (!token) {
-        return next(new Error('Authentication token required'));
+        return next(new Error("Authentication token required"));
       }
 
       const decoded = jwt.verify(token, env.jwtSecret) as { userId: string };
-      
+
       // Fetch user details
-      const user = await User.findById(decoded.userId).select('username displayName profilePicture');
-      
+      const user = await User.findById(decoded.userId).select(
+        "username displayName profilePicture",
+      );
+
       if (!user) {
-        return next(new Error('User not found'));
+        return next(new Error("User not found"));
       }
 
       // Attach user data to socket
@@ -52,15 +54,15 @@ export function setupSocket(httpServer: HTTPServer) {
 
       next();
     } catch (error) {
-      next(new Error('Invalid authentication token'));
+      next(new Error("Invalid authentication token"));
     }
   });
 
-  io.on('connection', (socket) => {
+  io.on("connection", (socket) => {
     console.log(`User connected: ${socket.data.user.username} (${socket.id})`);
 
     // Join event chat room
-    socket.on('join_event', async (eventId: string) => {
+    socket.on("join_event", async (eventId: string) => {
       try {
         // Leave all other rooms except the default room
         Array.from(socket.rooms).forEach((room) => {
@@ -75,7 +77,7 @@ export function setupSocket(httpServer: HTTPServer) {
 
         // Load recent messages (last 50)
         const messages = await ChatMessage.find({ eventId })
-          .populate('userId', 'username displayName profilePicture')
+          .populate("userId", "username displayName profilePicture")
           .sort({ createdAt: -1 })
           .limit(50)
           .lean();
@@ -92,20 +94,20 @@ export function setupSocket(httpServer: HTTPServer) {
         }));
 
         // Send message history to the user
-        socket.emit('message_history', formattedMessages);
-        
+        socket.emit("message_history", formattedMessages);
+
         // Notify others in the room
-        socket.to(`event:${eventId}`).emit('user_joined', {
+        socket.to(`event:${eventId}`).emit("user_joined", {
           username: socket.data.user.displayName || socket.data.user.username,
         });
       } catch (error) {
-        console.error('Error joining event:', error);
-        socket.emit('error', { message: 'Failed to join event chat' });
+        console.error("Error joining event:", error);
+        socket.emit("error", { message: "Failed to join event chat" });
       }
     });
 
     // Send message to event chat
-    socket.on('send_message', async (data: ChatMessageData) => {
+    socket.on("send_message", async (data: ChatMessageData) => {
       try {
         const { eventId, message } = data;
 
@@ -114,7 +116,9 @@ export function setupSocket(httpServer: HTTPServer) {
         }
 
         if (message.length > 500) {
-          socket.emit('error', { message: 'Message too long (max 500 characters)' });
+          socket.emit("error", {
+            message: "Message too long (max 500 characters)",
+          });
           return;
         }
 
@@ -126,7 +130,10 @@ export function setupSocket(httpServer: HTTPServer) {
         });
 
         // Populate user data
-        await chatMessage.populate('userId', 'username displayName profilePicture');
+        await chatMessage.populate(
+          "userId",
+          "username displayName profilePicture",
+        );
 
         const formattedMessage = {
           id: (chatMessage._id as any).toString(),
@@ -139,25 +146,60 @@ export function setupSocket(httpServer: HTTPServer) {
         };
 
         // Broadcast message to all users in the event room (including sender)
-        io.to(`event:${eventId}`).emit('new_message', formattedMessage);
+        io.to(`event:${eventId}`).emit("new_message", formattedMessage);
+
+        const { Event } = await import("./models/Event.js");
+        const Notification = (await import("./models/Notification.js")).default;
+
+        const eventItem = await Event.findById(eventId);
+        if (eventItem) {
+          const attendees = eventItem.attendees.map((id: any) => id.toString());
+          if (!attendees.includes(eventItem.createdBy.toString())) {
+            attendees.push(eventItem.createdBy.toString());
+          }
+
+          const recipients = attendees.filter(
+            (id: string) => id !== socket.data.user.userId,
+          );
+
+          if (recipients.length > 0) {
+            const title = `New message in ${eventItem.title}`;
+            const preview =
+              chatMessage.message.length > 50
+                ? chatMessage.message.substring(0, 50) + "..."
+                : chatMessage.message;
+
+            const docs = recipients.map((rId) => ({
+              recipient: rId,
+              sender: socket.data.user.userId,
+              event: eventItem._id,
+              type: "NEW_CHAT_MESSAGE",
+              title,
+              message: `${formattedMessage.username}: ${preview}`,
+            }));
+            await Notification.insertMany(docs);
+          }
+        }
       } catch (error) {
-        console.error('Error sending message:', error);
-        socket.emit('error', { message: 'Failed to send message' });
+        console.error("Error sending message via socket:", error);
+        socket.emit("error", { message: "Failed to send message" });
       }
     });
 
     // Leave event chat room
-    socket.on('leave_event', (eventId: string) => {
+    socket.on("leave_event", (eventId: string) => {
       socket.leave(`event:${eventId}`);
       console.log(`${socket.data.user.username} left event ${eventId}`);
-      
-      socket.to(`event:${eventId}`).emit('user_left', {
+
+      socket.to(`event:${eventId}`).emit("user_left", {
         username: socket.data.user.displayName || socket.data.user.username,
       });
     });
 
-    socket.on('disconnect', () => {
-      console.log(`User disconnected: ${socket.data.user.username} (${socket.id})`);
+    socket.on("disconnect", () => {
+      console.log(
+        `User disconnected: ${socket.data.user.username} (${socket.id})`,
+      );
     });
   });
 

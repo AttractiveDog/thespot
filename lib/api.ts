@@ -385,3 +385,54 @@ export async function uploadEventImages(
 
   return res.json();
 }
+
+// Notifications API
+export interface NotificationData {
+  _id: string;
+  recipient: string;
+  sender?: {
+    _id: string;
+    username: string;
+    displayName: string;
+    profilePicture: string;
+  };
+  event?: { _id: string; title: string };
+  type: "NEW_NEARBY_EVENT" | "EVENT_JOINED" | "NEW_CHAT_MESSAGE";
+  title: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export async function getNotifications(
+  token: string,
+): Promise<{ notifications: NotificationData[] }> {
+  return apiRequest("/notifications", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function markNotificationAsRead(
+  id: string,
+  token: string,
+): Promise<{ notification: NotificationData }> {
+  return apiRequest(`/notifications/${id}/read`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+export async function markAllNotificationsAsRead(
+  token: string,
+): Promise<{ message: string }> {
+  return apiRequest("/notifications/read-all", {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}

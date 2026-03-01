@@ -1,20 +1,28 @@
-import { Lato_400Regular, Lato_700Bold } from '@expo-google-fonts/lato';
-import { PlayfairDisplay_400Regular, PlayfairDisplay_700Bold, useFonts } from '@expo-google-fonts/playfair-display';
-import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
-import { router, Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { Lato_400Regular, Lato_700Bold } from "@expo-google-fonts/lato";
+import {
+    PlayfairDisplay_400Regular,
+    PlayfairDisplay_700Bold,
+    useFonts,
+} from "@expo-google-fonts/playfair-display";
+import {
+    DarkTheme,
+    DefaultTheme,
+    ThemeProvider as NavigationThemeProvider,
+} from "@react-navigation/native";
+import { router, Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import "react-native-reanimated";
 
-import { Colors } from '@/constants/theme';
-import { AuthProvider, useAuth } from '@/contexts/AuthContext';
-import { SocketProvider } from '@/contexts/SocketContext';
-import { ThemeProvider } from '@/contexts/ThemeContext';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Colors } from "@/constants/theme";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { SocketProvider } from "@/contexts/SocketContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
+import { useColorScheme } from "@/hooks/use-color-scheme";
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  anchor: "(tabs)",
 };
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
@@ -79,11 +87,13 @@ function ThemedApp() {
   };
 
   return (
-    <NavigationThemeProvider value={colorScheme === 'dark' ? MyDarkTheme : MyLightTheme}>
+    <NavigationThemeProvider
+      value={colorScheme === "dark" ? MyDarkTheme : MyLightTheme}
+    >
       <AuthProvider>
         <SocketProvider>
           <RootNavigator />
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+          <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
         </SocketProvider>
       </AuthProvider>
     </NavigationThemeProvider>
@@ -97,18 +107,19 @@ function RootNavigator() {
   useEffect(() => {
     if (!loading) {
       if (!user) {
-        router.replace('/(auth)/sign-in');
+        router.replace("/(auth)/sign-in");
       } else if (!user.profileCompleted) {
-        router.replace('/(auth)/profile-setup');
+        router.replace("/(auth)/profile-setup");
       } else {
-        router.replace('/(tabs)');
+        router.replace("/(tabs)");
       }
     }
   }, [user, loading]);
 
   if (loading) return null;
 
-  const backgroundColor = colorScheme === 'dark' ? Colors.dark.background : Colors.light.background;
+  const backgroundColor =
+    colorScheme === "dark" ? Colors.dark.background : Colors.light.background;
 
   if (!user || !user.profileCompleted) {
     return (
@@ -120,7 +131,7 @@ function RootNavigator() {
   return (
     <Stack
       screenOptions={{
-        animation: 'fade',
+        animation: "fade",
         animationDuration: 250,
         contentStyle: { backgroundColor },
       }}
@@ -130,12 +141,33 @@ function RootNavigator() {
         name="event-detail"
         options={{
           headerShown: false,
-          animation: 'slide_from_right',
+          animation: "slide_from_right",
           animationDuration: 350,
           contentStyle: { backgroundColor },
         }}
       />
-      <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+      <Stack.Screen
+        name="notifications"
+        options={{
+          headerShown: false,
+          animation: "slide_from_right",
+          animationDuration: 350,
+          contentStyle: { backgroundColor },
+        }}
+      />
+      <Stack.Screen
+        name="edit-event"
+        options={{
+          headerShown: false,
+          animation: "slide_from_bottom",
+          animationDuration: 350,
+          contentStyle: { backgroundColor },
+        }}
+      />
+      <Stack.Screen
+        name="modal"
+        options={{ presentation: "modal", title: "Modal" }}
+      />
     </Stack>
   );
 }
