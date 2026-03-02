@@ -37,6 +37,7 @@ export default function ProfileScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
+  const [showMenu, setShowMenu] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [displayName, setDisplayName] = useState(
     user?.displayName || user?.email?.split("@")[0] || "",
@@ -238,19 +239,32 @@ export default function ProfileScreen() {
             Manage your account and preferences
           </ThemedText>
         </View>
-        <Pressable
-          onPress={() => setIsEditing(!isEditing)}
-          style={[
-            styles.editIconButton,
-            { backgroundColor: colors.primary + "20" },
-          ]}
-        >
-          <IconSymbol
-            name={isEditing ? "xmark" : "pencil"}
-            size={20}
-            color={colors.primary}
-          />
-        </Pressable>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          {isEditing && (
+            <Pressable
+              onPress={() => setIsEditing(false)}
+              style={[
+                styles.editIconButton,
+                { backgroundColor: colors.background },
+              ]}
+            >
+              <IconSymbol name="xmark" size={20} color={colors.text} />
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => setShowMenu(true)}
+            style={[
+              styles.editIconButton,
+              { backgroundColor: colors.primary + "20" },
+            ]}
+          >
+            <IconSymbol
+              name="line.3.horizontal"
+              size={20}
+              color={colors.primary}
+            />
+          </Pressable>
+        </View>
       </View>
 
       <ScrollView
@@ -608,45 +622,105 @@ export default function ProfileScreen() {
             </View>
           )}
         </Animated.View>
-
-        {/* Settings Button */}
-        <Animated.View
-          entering={FadeInDown.delay(400).duration(600)}
-          style={styles.settingsSection}
-        >
-          <ModernButton
-            title="Settings"
-            onPress={() => router.push("/settings")}
-            variant="outline"
-            size="large"
-            leftIcon={
-              <IconSymbol name="gear" size={20} color={colors.primary} />
-            }
-            style={[styles.settingsButton, { borderColor: colors.border }]}
-          />
-        </Animated.View>
-
-        {/* Sign Out Button */}
-        <Animated.View
-          entering={FadeInDown.delay(500).duration(600)}
-          style={styles.signOutSection}
-        >
-          <ModernButton
-            title="Sign Out"
-            onPress={handleSignOut}
-            variant="outline"
-            size="large"
-            leftIcon={
-              <IconSymbol
-                name="rectangle.portrait.and.arrow.right"
-                size={20}
-                color="#EF4444"
-              />
-            }
-            style={[styles.signOutButton, { borderColor: "#EF4444" }]}
-          />
-        </Animated.View>
       </ScrollView>
+
+      {/* Dropdown Menu Modal */}
+      <Modal
+        visible={showMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMenu(false)}
+      >
+        <Pressable
+          style={styles.menuOverlay}
+          onPress={() => setShowMenu(false)}
+        >
+          <View
+            style={[
+              styles.menuContainer,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setShowMenu(false);
+                setIsEditing(true);
+              }}
+            >
+              <View
+                style={[
+                  styles.menuIconWrap,
+                  { backgroundColor: colors.primary + "20" },
+                ]}
+              >
+                <IconSymbol name="pencil" size={18} color={colors.primary} />
+              </View>
+              <ThemedText
+                style={[styles.menuItemText, { fontFamily: Fonts.body }]}
+              >
+                Edit Profile
+              </ThemedText>
+            </Pressable>
+
+            <View
+              style={[styles.menuDivider, { backgroundColor: colors.border }]}
+            />
+
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setShowMenu(false);
+                router.push("/settings");
+              }}
+            >
+              <View
+                style={[
+                  styles.menuIconWrap,
+                  { backgroundColor: colors.secondary + "20" },
+                ]}
+              >
+                <IconSymbol name="gear" size={18} color={colors.secondary} />
+              </View>
+              <ThemedText
+                style={[styles.menuItemText, { fontFamily: Fonts.body }]}
+              >
+                Settings
+              </ThemedText>
+            </Pressable>
+
+            <View
+              style={[styles.menuDivider, { backgroundColor: colors.border }]}
+            />
+
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setShowMenu(false);
+                handleSignOut();
+              }}
+            >
+              <View
+                style={[styles.menuIconWrap, { backgroundColor: "#EF444420" }]}
+              >
+                <IconSymbol
+                  name="rectangle.portrait.and.arrow.right"
+                  size={18}
+                  color="#EF4444"
+                />
+              </View>
+              <ThemedText
+                style={[
+                  styles.menuItemText,
+                  { fontFamily: Fonts.body, color: "#EF4444" },
+                ]}
+              >
+                Sign Out
+              </ThemedText>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
 
       {/* Events Modal */}
       <Modal
@@ -1064,4 +1138,44 @@ const styles = StyleSheet.create({
   },
   rowName: { fontSize: 15 },
   rowUsername: { fontSize: 13, marginTop: 2 },
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  menuContainer: {
+    position: "absolute",
+    top: Platform.OS === "ios" ? 100 : 80,
+    right: 20,
+    width: 220,
+    borderRadius: 16,
+    padding: 8,
+    borderWidth: 1,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  menuItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 12,
+    gap: 12,
+    borderRadius: 8,
+  },
+  menuIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuItemText: {
+    fontSize: 16,
+  },
+  menuDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 4,
+    marginHorizontal: 8,
+  },
 });

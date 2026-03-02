@@ -27,6 +27,7 @@ router.post("/register", async (req, res) => {
       bio: user.bio,
       interests: user.interests,
       locationEnabled: user.locationEnabled,
+      isPrivate: user.isPrivate,
     },
   });
 });
@@ -52,6 +53,7 @@ router.post("/login", async (req, res) => {
       bio: user.bio,
       interests: user.interests,
       locationEnabled: user.locationEnabled,
+      isPrivate: user.isPrivate,
     },
   });
 });
@@ -70,6 +72,7 @@ router.get("/me", requireAuth, async (req: AuthenticatedRequest, res) => {
       bio: user.bio,
       interests: user.interests,
       locationEnabled: user.locationEnabled,
+      isPrivate: user.isPrivate,
     },
   });
 });
@@ -157,6 +160,10 @@ router.post(
           profilePicture: profilePicture || null,
           locationEnabled: Boolean(locationEnabled),
           profileCompleted: true,
+          isPrivate:
+            req.body.isPrivate !== undefined
+              ? Boolean(req.body.isPrivate)
+              : undefined,
         },
         { new: true },
       );
@@ -174,6 +181,7 @@ router.post(
           bio: user.bio,
           interests: user.interests,
           locationEnabled: user.locationEnabled,
+          isPrivate: user.isPrivate,
         },
       });
     } catch (error: any) {

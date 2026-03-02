@@ -23,6 +23,8 @@ const MAPPING = {
   "lock.fill": "lock",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
+  "line.3.horizontal": "menu",
+  magnifyingglass: "search",
 
   // Added mappings used across the app
   "slider.horizontal.3": "tune",
