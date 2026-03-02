@@ -444,6 +444,33 @@ export async function markAllNotificationsAsRead(
   });
 }
 
+export interface SearchUser {
+  _id: string;
+  username: string;
+  displayName: string;
+  profilePicture?: string | null;
+  bio?: string | null;
+}
+
+export async function searchUsers(
+  query: string,
+  token: string,
+): Promise<{ users: SearchUser[] }> {
+  const params = new URLSearchParams({ q: query });
+  const response = await apiRequest(`/users/search?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.users) {
+    response.users = response.users.map((u: SearchUser) => ({
+      ...u,
+      profilePicture: u.profilePicture?.startsWith("/")
+        ? `${getBaseUrl()}${u.profilePicture}`
+        : u.profilePicture,
+    }));
+  }
+  return response;
+}
+
 export async function getUserProfile(
   userId: string,
   token: string,

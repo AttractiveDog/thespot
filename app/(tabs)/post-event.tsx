@@ -1,6 +1,5 @@
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { ModernButton } from "@/components/ui/modern-button";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
@@ -8,9 +7,10 @@ import { createEvent, uploadEventImages } from "@/lib/api";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import * as ImagePicker from "expo-image-picker";
 import * as Location from "expo-location";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     Alert,
+    Animated,
     Image,
     Modal,
     Platform,
@@ -18,6 +18,7 @@ import {
     ScrollView,
     StyleSheet,
     TextInput,
+    TouchableOpacity,
     View,
 } from "react-native";
 
@@ -26,15 +27,11 @@ export default function PostEventScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
 
+  // Core quick-post fields
   const [eventTitle, setEventTitle] = useState("");
-  const [eventDescription, setEventDescription] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [eventDate, setEventDate] = useState(new Date());
   const [eventTime, setEventTime] = useState(new Date());
-  const [eventTags, setEventTags] = useState("");
-  const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [eventLinks, setEventLinks] = useState<string[]>([]);
-  const [currentLink, setCurrentLink] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -44,6 +41,28 @@ export default function PostEventScreen() {
     longitude: number;
   } | null>(null);
 
+  // Advanced options fields
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [eventDescription, setEventDescription] = useState("");
+  const [eventTags, setEventTags] = useState("");
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+  const [eventLinks, setEventLinks] = useState<string[]>([]);
+  const [currentLink, setCurrentLink] = useState("");
+
+  // Animation for advanced section
+  const advancedAnim = useRef(new Animated.Value(0)).current;
+
+  const toggleAdvanced = () => {
+    const next = !showAdvanced;
+    setShowAdvanced(next);
+    Animated.spring(advancedAnim, {
+      toValue: next ? 1 : 0,
+      useNativeDriver: false,
+      tension: 80,
+      friction: 10,
+    }).start();
+  };
+
   useEffect(() => {
     getCurrentLocation();
   }, []);
@@ -52,16 +71,9 @@ export default function PostEventScreen() {
     setIsGettingLocation(true);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        Alert.alert(
-          "Permission denied",
-          "Location permission is required to post events",
-        );
-        return;
-      }
+      if (status !== "granted") return;
 
       const location = await Location.getCurrentPositionAsync({});
-
       setLocationCoordinates({
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
@@ -81,27 +93,24 @@ export default function PostEventScreen() {
       }
     } catch (error) {
       console.error("Error getting location:", error);
-      Alert.alert("Error", "Could not get your current location");
     } finally {
       setIsGettingLocation(false);
     }
   };
 
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString("en-US", {
-      month: "long",
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString("en-US", {
+      month: "short",
       day: "numeric",
       year: "numeric",
     });
-  };
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString("en-US", {
+  const formatTime = (date: Date) =>
+    date.toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
     });
-  };
 
   const pickImages = async () => {
     try {
@@ -114,27 +123,23 @@ export default function PostEventScreen() {
         );
         return;
       }
-
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
         quality: 0.8,
-        selectionLimit: 5 - selectedImages.length, // Max 5 images total
+        selectionLimit: 5 - selectedImages.length,
       });
-
       if (!result.canceled && result.assets) {
         const newImages = result.assets.map((asset) => asset.uri);
         setSelectedImages((prev) => [...prev, ...newImages].slice(0, 5));
       }
     } catch (error) {
-      console.error("Error picking images:", error);
       Alert.alert("Error", "Failed to pick images");
     }
   };
 
-  const removeImage = (index: number) => {
+  const removeImage = (index: number) =>
     setSelectedImages((prev) => prev.filter((_, i) => i !== index));
-  };
 
   const addLink = () => {
     if (currentLink.trim() && eventLinks.length < 5) {
@@ -143,32 +148,35 @@ export default function PostEventScreen() {
     }
   };
 
-  const removeLink = (index: number) => {
+  const removeLink = (index: number) =>
     setEventLinks((prev) => prev.filter((_, i) => i !== index));
+
+  const resetForm = () => {
+    setEventTitle("");
+    setEventDescription("");
+    setEventLocation("");
+    setEventDate(new Date());
+    setEventTime(new Date());
+    setEventTags("");
+    setSelectedImages([]);
+    setEventLinks([]);
+    setCurrentLink("");
+    setLocationCoordinates(null);
+    if (showAdvanced) toggleAdvanced();
   };
 
   const handlePostEvent = async () => {
-    if (
-      !eventTitle.trim() ||
-      !eventDescription.trim() ||
-      !eventLocation.trim()
-    ) {
-      Alert.alert("Missing Information", "Please fill in all required fields");
+    if (!eventTitle.trim() || !eventLocation.trim()) {
+      Alert.alert("Missing Info", "Please enter a title and location");
       return;
     }
-
     if (!token) {
-      Alert.alert(
-        "Authentication Required",
-        "You must be logged in to post an event",
-      );
+      Alert.alert("Not logged in", "You must be logged in to post an event");
       return;
     }
 
     setIsLoading(true);
-
     try {
-      // Upload images first if any
       let uploadedImageUrls: string[] = [];
       if (selectedImages.length > 0) {
         const uploadResult = await uploadEventImages(selectedImages, token);
@@ -183,25 +191,19 @@ export default function PostEventScreen() {
           hour12: true,
         })
         .split(" ");
-
       const [hours, minutes] = timeString.split(":");
       let hour24 = parseInt(hours);
       if (period === "PM" && hour24 !== 12) hour24 += 12;
       if (period === "AM" && hour24 === 12) hour24 = 0;
-
       eventDateTime.setHours(hour24, parseInt(minutes));
 
       const eventData = {
         title: eventTitle.trim(),
-        description: eventDescription.trim(),
+        description: eventDescription.trim() || eventTitle.trim(),
         location: eventLocation.trim(),
         coordinates: locationCoordinates || undefined,
         date: eventDateTime.toISOString(),
-        time: eventTime.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true,
-        }),
+        time: formatTime(eventTime),
         tags: eventTags.trim(),
         images: uploadedImageUrls.length > 0 ? uploadedImageUrls : undefined,
         links: eventLinks.length > 0 ? eventLinks : undefined,
@@ -210,25 +212,10 @@ export default function PostEventScreen() {
 
       await createEvent(eventData, token);
 
-      Alert.alert("Success!", "Your event has been posted successfully!", [
-        {
-          text: "OK",
-          onPress: () => {
-            setEventTitle("");
-            setEventDescription("");
-            setEventLocation("");
-            setEventDate(new Date());
-            setEventTime(new Date());
-            setEventTags("");
-            setSelectedImages([]);
-            setEventLinks([]);
-            setCurrentLink("");
-            setLocationCoordinates(null);
-          },
-        },
+      Alert.alert("Posted! 🎉", "Your event is live!", [
+        { text: "Done", onPress: resetForm },
       ]);
     } catch (error: any) {
-      console.error("Error creating event:", error);
       Alert.alert(
         "Error",
         error.message || "Failed to post event. Please try again.",
@@ -240,264 +227,231 @@ export default function PostEventScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* ─── Header ─── */}
       <View
         style={[
           styles.header,
           { backgroundColor: colors.card, borderBottomColor: colors.border },
         ]}
       >
-        <View>
-          <ThemedText style={styles.headerTitle} type="title">
-            Create Event
-          </ThemedText>
-          <ThemedText style={styles.headerSubtitle}>
-            Share your moment with the community
+        <View
+          style={[styles.headerAccent, { backgroundColor: colors.primary }]}
+        />
+        <View style={{ flex: 1 }}>
+          <ThemedText style={styles.headerTitle}>New Event</ThemedText>
+          <ThemedText
+            style={[styles.headerSub, { color: colors.tabIconDefault }]}
+          >
+            Quick-post in seconds
           </ThemedText>
         </View>
         <View
           style={[
-            styles.iconContainer,
+            styles.headerBadge,
             { backgroundColor: colors.primary + "20" },
           ]}
         >
-          <IconSymbol size={28} color={colors.primary} name="sparkles" />
+          <IconSymbol size={22} color={colors.primary} name="sparkles" />
         </View>
       </View>
 
       <ScrollView
-        style={styles.scrollView}
+        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.contentContainer}>
-          <View style={styles.formSection}>
-            <View style={styles.sectionHeader}>
+        {/* ─── Quick Post Card ─── */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: colors.card, borderColor: colors.border },
+          ]}
+        >
+          {/* Title */}
+          <TextInput
+            style={[
+              styles.titleInput,
+              { color: colors.text, borderBottomColor: colors.border },
+            ]}
+            placeholder="What's happening? ✨"
+            placeholderTextColor={colors.tabIconDefault}
+            value={eventTitle}
+            onChangeText={setEventTitle}
+            returnKeyType="next"
+            autoCapitalize="words"
+          />
+
+          {/* Description */}
+          <TextInput
+            style={[
+              styles.descInput,
+              { color: colors.text, borderBottomColor: colors.border },
+            ]}
+            placeholder="Add a description… (optional)"
+            placeholderTextColor={colors.tabIconDefault}
+            value={eventDescription}
+            onChangeText={setEventDescription}
+            multiline
+            numberOfLines={3}
+            autoCapitalize="sentences"
+            textAlignVertical="top"
+          />
+
+          {/* Location row */}
+          <View style={styles.row}>
+            <IconSymbol
+              name="location.circle.fill"
+              size={18}
+              color={colors.primary}
+            />
+            <TextInput
+              style={[styles.rowInput, { color: colors.text }]}
+              placeholder={isGettingLocation ? "Getting location…" : "Location"}
+              placeholderTextColor={colors.tabIconDefault}
+              value={eventLocation}
+              onChangeText={setEventLocation}
+              editable={!isGettingLocation}
+            />
+            <TouchableOpacity
+              onPress={getCurrentLocation}
+              disabled={isGettingLocation}
+              style={styles.rowAction}
+            >
               <IconSymbol
-                name="doc.text.fill"
-                size={20}
+                name={isGettingLocation ? "arrow.clockwise" : "location.fill"}
+                size={16}
                 color={colors.primary}
               />
-              <ThemedText
-                style={[
-                  styles.sectionTitle,
-                  { fontFamily: Fonts.displayRegular },
-                ]}
-              >
-                Event Details
+            </TouchableOpacity>
+          </View>
+
+          {/* Date + Time row */}
+          <View style={styles.dtRow}>
+            <Pressable
+              onPress={() => setShowDatePicker(true)}
+              style={[
+                styles.dtChip,
+                {
+                  backgroundColor: colors.primary + "15",
+                  borderColor: colors.primary + "40",
+                },
+              ]}
+            >
+              <IconSymbol name="calendar" size={15} color={colors.primary} />
+              <ThemedText style={[styles.dtText, { color: colors.primary }]}>
+                {formatDate(eventDate)}
               </ThemedText>
-            </View>
+            </Pressable>
 
-            <View style={styles.inputGroup}>
-              <ThemedText
-                style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
-              >
-                Event Title
+            <Pressable
+              onPress={() => setShowTimePicker(true)}
+              style={[
+                styles.dtChip,
+                {
+                  backgroundColor: colors.primary + "15",
+                  borderColor: colors.primary + "40",
+                },
+              ]}
+            >
+              <IconSymbol name="clock.fill" size={15} color={colors.primary} />
+              <ThemedText style={[styles.dtText, { color: colors.primary }]}>
+                {formatTime(eventTime)}
               </ThemedText>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    color: colors.text,
-                    borderColor: colors.border,
-                    backgroundColor: colors.card,
-                  },
-                ]}
-                placeholder="Enter a catchy title..."
-                placeholderTextColor={colors.tabIconDefault}
-                value={eventTitle}
-                onChangeText={setEventTitle}
-                returnKeyType="next"
-                editable={true}
-                autoCapitalize="words"
-              />
-            </View>
+            </Pressable>
+          </View>
 
-            <View style={styles.inputGroup}>
+          {/* Post Button */}
+          <Pressable
+            onPress={handlePostEvent}
+            disabled={isLoading}
+            style={({ pressed }) => [
+              styles.postBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity: pressed || isLoading ? 0.75 : 1,
+              },
+            ]}
+          >
+            <IconSymbol name="paperplane.fill" size={18} color="#fff" />
+            <ThemedText style={styles.postBtnText}>
+              {isLoading ? "Posting…" : "Post Event"}
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        {/* ─── Advanced Toggle ─── */}
+        <TouchableOpacity
+          onPress={toggleAdvanced}
+          style={[styles.advancedToggle, { borderColor: colors.border }]}
+          activeOpacity={0.7}
+        >
+          <IconSymbol
+            name={showAdvanced ? "chevron.up" : "chevron.down"}
+            size={15}
+            color={colors.tabIconDefault}
+          />
+          <ThemedText
+            style={[
+              styles.advancedToggleText,
+              { color: colors.tabIconDefault },
+            ]}
+          >
+            {showAdvanced ? "Hide advanced options" : "Advanced options"}
+          </ThemedText>
+          {(eventDescription ||
+            eventTags ||
+            selectedImages.length > 0 ||
+            eventLinks.length > 0) && (
+            <View
+              style={[styles.advancedDot, { backgroundColor: colors.primary }]}
+            />
+          )}
+        </TouchableOpacity>
+
+        {/* ─── Advanced Section ─── */}
+        {showAdvanced && (
+          <View
+            style={[
+              styles.advancedCard,
+              { backgroundColor: colors.card, borderColor: colors.border },
+            ]}
+          >
+            {/* Tags */}
+            <View style={styles.advField}>
               <ThemedText
-                style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
+                style={[styles.advLabel, { color: colors.tabIconDefault }]}
               >
-                Description
-              </ThemedText>
-              <TextInput
-                style={[
-                  styles.input,
-                  styles.textArea,
-                  {
-                    color: colors.text,
-                    borderColor: colors.border,
-                    backgroundColor: colors.card,
-                  },
-                ]}
-                placeholder="Tell us about your event..."
-                placeholderTextColor={colors.tabIconDefault}
-                value={eventDescription}
-                onChangeText={setEventDescription}
-                multiline
-                numberOfLines={4}
-                editable={true}
-                autoCapitalize="sentences"
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText
-                style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
-              >
-                Location
-              </ThemedText>
-              <View style={styles.locationRow}>
-                <TextInput
-                  style={[
-                    styles.input,
-                    styles.locationInput,
-                    {
-                      color: colors.text,
-                      borderColor: colors.border,
-                      backgroundColor: colors.card,
-                    },
-                  ]}
-                  placeholder={
-                    isGettingLocation
-                      ? "Getting location..."
-                      : "Where is it happening?"
-                  }
-                  placeholderTextColor={colors.tabIconDefault}
-                  value={eventLocation}
-                  onChangeText={setEventLocation}
-                  editable={!isGettingLocation}
-                />
-                <Pressable
-                  onPress={getCurrentLocation}
-                  disabled={isGettingLocation}
-                  style={[
-                    styles.locationButton,
-                    {
-                      backgroundColor: colors.primary + "20",
-                      borderColor: colors.primary,
-                    },
-                  ]}
-                >
-                  <IconSymbol
-                    name={
-                      isGettingLocation
-                        ? "arrow.clockwise"
-                        : "location.circle.fill"
-                    }
-                    size={24}
-                    color={colors.primary}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.dateTimeRow}>
-              <View style={styles.dateTimeItem}>
-                <ThemedText
-                  style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
-                >
-                  Date
-                </ThemedText>
-                <Pressable
-                  onPress={() => setShowDatePicker(true)}
-                  style={[
-                    styles.dateTimeButton,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <IconSymbol
-                    name="calendar"
-                    size={20}
-                    color={colors.primary}
-                  />
-                  <ThemedText
-                    style={[styles.dateTimeText, { fontFamily: Fonts.body }]}
-                  >
-                    {formatDate(eventDate)}
-                  </ThemedText>
-                </Pressable>
-              </View>
-
-              <View style={styles.dateTimeItem}>
-                <ThemedText
-                  style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
-                >
-                  Time
-                </ThemedText>
-                <Pressable
-                  onPress={() => setShowTimePicker(true)}
-                  style={[
-                    styles.dateTimeButton,
-                    {
-                      backgroundColor: colors.card,
-                      borderColor: colors.border,
-                    },
-                  ]}
-                >
-                  <IconSymbol
-                    name="clock.fill"
-                    size={20}
-                    color={colors.primary}
-                  />
-                  <ThemedText
-                    style={[styles.dateTimeText, { fontFamily: Fonts.body }]}
-                  >
-                    {formatTime(eventTime)}
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <ThemedText
-                style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
-              >
-                Tags (Optional)
+                Tags
               </ThemedText>
               <TextInput
                 style={[
-                  styles.input,
+                  styles.advInput,
                   {
                     color: colors.text,
                     borderColor: colors.border,
-                    backgroundColor: colors.card,
+                    backgroundColor: colors.background,
                   },
                 ]}
-                placeholder="music, outdoor, free..."
+                placeholder="music, outdoor, free…"
                 placeholderTextColor={colors.tabIconDefault}
                 value={eventTags}
                 onChangeText={setEventTags}
-                returnKeyType="done"
-                editable={true}
                 autoCapitalize="none"
               />
             </View>
 
-            <View style={styles.sectionHeader}>
-              <IconSymbol name="photo.fill" size={20} color={colors.primary} />
-              <ThemedText
-                style={[
-                  styles.sectionTitle,
-                  { fontFamily: Fonts.displayRegular },
-                ]}
-              >
-                Images & Links
-              </ThemedText>
-            </View>
-
-            <View style={styles.inputGroup}>
-              <View style={styles.labelRow}>
+            {/* Images */}
+            <View style={styles.advField}>
+              <View style={styles.advLabelRow}>
                 <ThemedText
-                  style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
+                  style={[styles.advLabel, { color: colors.tabIconDefault }]}
                 >
-                  Event Images (Optional)
+                  Images
                 </ThemedText>
                 <ThemedText
-                  style={[styles.inputHint, { color: colors.tabIconDefault }]}
+                  style={[styles.advHint, { color: colors.tabIconDefault }]}
                 >
                   {selectedImages.length}/5
                 </ThemedText>
@@ -507,19 +461,19 @@ export default function PostEventScreen() {
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
-                  style={styles.imagesPreview}
+                  style={styles.imgRow}
                 >
                   {selectedImages.map((uri, index) => (
-                    <View key={index} style={styles.imagePreviewContainer}>
-                      <Image source={{ uri }} style={styles.imagePreview} />
+                    <View key={index} style={styles.imgWrap}>
+                      <Image source={{ uri }} style={styles.imgThumb} />
                       <Pressable
                         onPress={() => removeImage(index)}
                         style={[
-                          styles.removeImageButton,
+                          styles.imgRemove,
                           { backgroundColor: colors.primary },
                         ]}
                       >
-                        <IconSymbol name="xmark" size={16} color="white" />
+                        <IconSymbol name="xmark" size={10} color="white" />
                       </Pressable>
                     </View>
                   ))}
@@ -530,95 +484,77 @@ export default function PostEventScreen() {
                 <Pressable
                   onPress={pickImages}
                   style={[
-                    styles.uploadButton,
+                    styles.addImgBtn,
                     {
-                      backgroundColor: colors.primary + "10",
                       borderColor: colors.primary,
+                      backgroundColor: colors.primary + "10",
                     },
                   ]}
                 >
                   <IconSymbol
                     name="photo.badge.plus"
-                    size={24}
+                    size={18}
                     color={colors.primary}
                   />
                   <ThemedText
-                    style={[
-                      styles.uploadButtonText,
-                      { color: colors.primary, fontFamily: Fonts.bodyBold },
-                    ]}
+                    style={[styles.addImgText, { color: colors.primary }]}
                   >
-                    {selectedImages.length === 0
-                      ? "Add Images"
-                      : "Add More Images"}
+                    {selectedImages.length === 0 ? "Add Images" : "Add More"}
                   </ThemedText>
                 </Pressable>
               )}
             </View>
 
-            <View style={styles.inputGroup}>
-              <View style={styles.labelRow}>
+            {/* Links */}
+            <View style={styles.advField}>
+              <View style={styles.advLabelRow}>
                 <ThemedText
-                  style={[styles.inputLabel, { fontFamily: Fonts.bodyBold }]}
+                  style={[styles.advLabel, { color: colors.tabIconDefault }]}
                 >
-                  Related Links (Optional)
+                  Links
                 </ThemedText>
                 <ThemedText
-                  style={[styles.inputHint, { color: colors.tabIconDefault }]}
+                  style={[styles.advHint, { color: colors.tabIconDefault }]}
                 >
                   {eventLinks.length}/5
                 </ThemedText>
               </View>
 
-              {eventLinks.length > 0 && (
-                <View style={styles.linksList}>
-                  {eventLinks.map((link, index) => (
-                    <View
-                      key={index}
-                      style={[
-                        styles.linkItem,
-                        {
-                          backgroundColor: colors.card,
-                          borderColor: colors.border,
-                        },
-                      ]}
-                    >
-                      <IconSymbol
-                        name="link"
-                        size={16}
-                        color={colors.primary}
-                      />
-                      <ThemedText
-                        style={[styles.linkText, { fontFamily: Fonts.body }]}
-                        numberOfLines={1}
-                      >
-                        {link}
-                      </ThemedText>
-                      <Pressable
-                        onPress={() => removeLink(index)}
-                        style={styles.removeLinkButton}
-                      >
-                        <IconSymbol
-                          name="xmark.circle.fill"
-                          size={20}
-                          color={colors.tabIconDefault}
-                        />
-                      </Pressable>
-                    </View>
-                  ))}
+              {eventLinks.map((link, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.linkRow,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <IconSymbol name="link" size={14} color={colors.primary} />
+                  <ThemedText style={styles.linkText} numberOfLines={1}>
+                    {link}
+                  </ThemedText>
+                  <Pressable onPress={() => removeLink(index)}>
+                    <IconSymbol
+                      name="xmark.circle.fill"
+                      size={18}
+                      color={colors.tabIconDefault}
+                    />
+                  </Pressable>
                 </View>
-              )}
+              ))}
 
               {eventLinks.length < 5 && (
                 <View style={styles.linkInputRow}>
                   <TextInput
                     style={[
-                      styles.input,
-                      styles.linkInput,
+                      styles.advInput,
+                      styles.linkInputFlex,
                       {
                         color: colors.text,
                         borderColor: colors.border,
-                        backgroundColor: colors.card,
+                        backgroundColor: colors.background,
                       },
                     ]}
                     placeholder="https://example.com"
@@ -634,7 +570,7 @@ export default function PostEventScreen() {
                     onPress={addLink}
                     disabled={!currentLink.trim()}
                     style={[
-                      styles.addLinkButton,
+                      styles.addLinkBtn,
                       {
                         backgroundColor: currentLink.trim()
                           ? colors.primary
@@ -642,82 +578,18 @@ export default function PostEventScreen() {
                       },
                     ]}
                   >
-                    <IconSymbol name="plus" size={20} color="white" />
+                    <IconSymbol name="plus" size={16} color="white" />
                   </Pressable>
                 </View>
               )}
             </View>
-
-            <View style={styles.postButtonContainer}>
-              <ModernButton
-                title={isLoading ? "Posting..." : "Post Event"}
-                onPress={handlePostEvent}
-                variant="primary"
-                size="large"
-                disabled={isLoading}
-                leftIcon={
-                  <IconSymbol name="paperplane.fill" size={20} color="white" />
-                }
-                style={[styles.postButton, { backgroundColor: colors.primary }]}
-              />
-            </View>
           </View>
+        )}
 
-          <View
-            style={[
-              styles.tipsCard,
-              {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-              },
-            ]}
-          >
-            <View style={styles.tipsHeader}>
-              <IconSymbol
-                name="lightbulb.fill"
-                size={24}
-                color={colors.accent}
-              />
-              <ThemedText
-                style={[styles.tipsTitle, { fontFamily: Fonts.displayRegular }]}
-              >
-                Pro Tips
-              </ThemedText>
-            </View>
-            <View style={styles.tipsList}>
-              {[
-                {
-                  icon: "checkmark.circle.fill",
-                  text: "Use a clear, descriptive title",
-                },
-                {
-                  icon: "location.fill",
-                  text: "Include specific location details",
-                },
-                { icon: "clock.fill", text: "Set accurate date and time" },
-                {
-                  icon: "tag.fill",
-                  text: "Add relevant tags for better discoverability",
-                },
-              ].map((tip, index) => (
-                <View key={index} style={styles.tipItem}>
-                  <IconSymbol
-                    name={tip.icon as any}
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <ThemedText
-                    style={[styles.tipText, { fontFamily: Fonts.body }]}
-                  >
-                    {tip.text}
-                  </ThemedText>
-                </View>
-              ))}
-            </View>
-          </View>
-        </View>
+        <View style={{ height: 40 }} />
       </ScrollView>
 
+      {/* ─── Date picker ─── */}
       {showDatePicker &&
         (Platform.OS === "ios" ? (
           <Modal visible={showDatePicker} transparent animationType="fade">
@@ -726,51 +598,35 @@ export default function PostEventScreen() {
               onPress={() => setShowDatePicker(false)}
             >
               <Pressable
-                style={styles.modalContent}
+                style={[styles.modalBox, { backgroundColor: colors.card }]}
                 onPress={(e) => e.stopPropagation()}
               >
-                <View style={styles.modalHeader}>
+                <View style={styles.modalTop}>
                   <IconSymbol
                     name="calendar"
-                    size={24}
+                    size={20}
                     color={colors.primary}
                   />
-                  <ThemedText
-                    style={[
-                      styles.modalTitle,
-                      { fontFamily: Fonts.displayRegular },
-                    ]}
-                  >
-                    Select Date
-                  </ThemedText>
+                  <ThemedText style={styles.modalTitle}>Pick a Date</ThemedText>
                 </View>
-
-                <View style={{ alignItems: "center", marginVertical: 20 }}>
-                  <DateTimePicker
-                    value={eventDate}
-                    mode="date"
-                    display="spinner"
-                    textColor={colors.text}
-                    onChange={(event, date) => {
-                      if (date) setEventDate(date);
-                    }}
-                  />
-                </View>
-
-                <View
-                  style={[styles.modalActions, { justifyContent: "center" }]}
+                <DateTimePicker
+                  value={eventDate}
+                  mode="date"
+                  display="spinner"
+                  textColor={colors.text}
+                  onChange={(_, d) => {
+                    if (d) setEventDate(d);
+                  }}
+                />
+                <Pressable
+                  onPress={() => setShowDatePicker(false)}
+                  style={[
+                    styles.modalDone,
+                    { backgroundColor: colors.primary },
+                  ]}
                 >
-                  <ModernButton
-                    title="Done"
-                    onPress={() => setShowDatePicker(false)}
-                    variant="primary"
-                    size="medium"
-                    style={[
-                      styles.modalButton,
-                      { backgroundColor: colors.primary, width: "100%" },
-                    ]}
-                  />
-                </View>
+                  <ThemedText style={styles.modalDoneText}>Done</ThemedText>
+                </Pressable>
               </Pressable>
             </Pressable>
           </Modal>
@@ -779,13 +635,14 @@ export default function PostEventScreen() {
             value={eventDate}
             mode="date"
             display="default"
-            onChange={(event, date) => {
+            onChange={(_, d) => {
               setShowDatePicker(false);
-              if (date) setEventDate(date);
+              if (d) setEventDate(d);
             }}
           />
         ))}
 
+      {/* ─── Time picker ─── */}
       {showTimePicker &&
         (Platform.OS === "ios" ? (
           <Modal visible={showTimePicker} transparent animationType="fade">
@@ -794,51 +651,35 @@ export default function PostEventScreen() {
               onPress={() => setShowTimePicker(false)}
             >
               <Pressable
-                style={styles.modalContent}
+                style={[styles.modalBox, { backgroundColor: colors.card }]}
                 onPress={(e) => e.stopPropagation()}
               >
-                <View style={styles.modalHeader}>
+                <View style={styles.modalTop}>
                   <IconSymbol
                     name="clock.fill"
-                    size={24}
+                    size={20}
                     color={colors.primary}
                   />
-                  <ThemedText
-                    style={[
-                      styles.modalTitle,
-                      { fontFamily: Fonts.displayRegular },
-                    ]}
-                  >
-                    Select Time
-                  </ThemedText>
+                  <ThemedText style={styles.modalTitle}>Pick a Time</ThemedText>
                 </View>
-
-                <View style={{ alignItems: "center", marginVertical: 20 }}>
-                  <DateTimePicker
-                    value={eventTime}
-                    mode="time"
-                    display="spinner"
-                    textColor={colors.text}
-                    onChange={(event, time) => {
-                      if (time) setEventTime(time);
-                    }}
-                  />
-                </View>
-
-                <View
-                  style={[styles.modalActions, { justifyContent: "center" }]}
+                <DateTimePicker
+                  value={eventTime}
+                  mode="time"
+                  display="spinner"
+                  textColor={colors.text}
+                  onChange={(_, t) => {
+                    if (t) setEventTime(t);
+                  }}
+                />
+                <Pressable
+                  onPress={() => setShowTimePicker(false)}
+                  style={[
+                    styles.modalDone,
+                    { backgroundColor: colors.primary },
+                  ]}
                 >
-                  <ModernButton
-                    title="Done"
-                    onPress={() => setShowTimePicker(false)}
-                    variant="primary"
-                    size="medium"
-                    style={[
-                      styles.modalButton,
-                      { backgroundColor: colors.primary, width: "100%" },
-                    ]}
-                  />
-                </View>
+                  <ThemedText style={styles.modalDoneText}>Done</ThemedText>
+                </Pressable>
               </Pressable>
             </Pressable>
           </Modal>
@@ -847,9 +688,9 @@ export default function PostEventScreen() {
             value={eventTime}
             mode="time"
             display="default"
-            onChange={(event, time) => {
+            onChange={(_, t) => {
               setShowTimePicker(false);
-              if (time) setEventTime(time);
+              if (t) setEventTime(t);
             }}
           />
         ))}
@@ -858,313 +699,285 @@ export default function PostEventScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: 40,
-  },
+  container: { flex: 1 },
+
+  /* Header */
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    padding: 20,
-    paddingTop: 60,
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
+  },
+  headerAccent: {
+    width: 4,
+    height: 28,
+    borderRadius: 2,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 22,
+    fontFamily: Fonts.displayRegular,
   },
-  headerSubtitle: {
-    fontSize: 14,
-    opacity: 0.6,
-    marginTop: 4,
+  headerSub: {
+    fontSize: 12,
+    marginTop: 1,
   },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  headerBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
-  contentContainer: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    gap: 24,
-  },
-  formSection: {
-    gap: 16,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 24,
-  },
-  inputGroup: {
-    marginBottom: 16,
-  },
-  inputLabel: {
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  input: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
-    minHeight: 52,
-    fontFamily: Fonts.body,
-  },
-  textArea: {
-    minHeight: 100,
-    textAlignVertical: "top",
-  },
-  locationRow: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
-  },
-  locationInput: {
-    flex: 1,
-  },
-  locationButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dateTimeRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  dateTimeItem: {
-    flex: 1,
-    marginBottom: 16,
-  },
-  dateTimeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    minHeight: 52,
-  },
-  dateTimeText: {
-    fontSize: 14,
-    flex: 1,
-  },
-  postButtonContainer: {
-    marginTop: 8,
-  },
-  postButton: {
-    borderRadius: 12,
-  },
-  tipsCard: {
+
+  /* Scroll */
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 14, paddingTop: 14, gap: 10 },
+
+  /* Quick card */
+  card: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 20,
-    gap: 16,
+    padding: 14,
+    gap: 10,
     ...Platform.select({
       ios: {
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.08,
         shadowRadius: 8,
       },
-      android: {
-        elevation: 4,
-      },
+      android: { elevation: 3 },
     }),
   },
-  tipsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
+
+  /* Title */
+  titleInput: {
+    fontSize: 18,
+    fontFamily: Fonts.displayRegular,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
   },
-  tipsTitle: {
-    fontSize: 20,
-  },
-  tipsList: {
-    gap: 12,
-  },
-  tipItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  tipText: {
+
+  /* Description (quick-post card) */
+  descInput: {
     fontSize: 14,
-    opacity: 0.8,
-    flex: 1,
+    fontFamily: Fonts.body,
+    paddingTop: 6,
+    paddingBottom: 6,
+    minHeight: 60,
+    borderBottomWidth: 1,
   },
+
+  /* Location row */
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 2,
+  },
+  rowInput: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: Fonts.body,
+    paddingVertical: 6,
+  },
+  rowAction: {
+    padding: 6,
+  },
+
+  /* Date/time chips */
+  dtRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  dtChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  dtText: {
+    fontSize: 13,
+    fontFamily: Fonts.bodyBold,
+  },
+
+  /* Post button */
+  postBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 12,
+    marginTop: 4,
+  },
+  postBtnText: {
+    color: "#fff",
+    fontSize: 15,
+    fontFamily: Fonts.bodyBold,
+  },
+
+  /* Advanced toggle */
+  advancedToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    alignSelf: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  advancedToggleText: {
+    fontSize: 13,
+  },
+  advancedDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    marginLeft: 2,
+  },
+
+  /* Advanced card */
+  advancedCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 14,
+  },
+  advField: { gap: 6 },
+  advLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  advLabel: {
+    fontSize: 12,
+    fontFamily: Fonts.bodyBold,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  advHint: { fontSize: 12 },
+  advInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    fontFamily: Fonts.body,
+  },
+  advTextArea: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    fontSize: 14,
+    fontFamily: Fonts.body,
+    minHeight: 76,
+    textAlignVertical: "top",
+  },
+
+  /* Images */
+  imgRow: { marginBottom: 6 },
+  imgWrap: { position: "relative", marginRight: 8 },
+  imgThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 10,
+    backgroundColor: "#f0f0f0",
+  },
+  imgRemove: {
+    position: "absolute",
+    top: 3,
+    right: 3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addImgBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    justifyContent: "center",
+  },
+  addImgText: { fontSize: 14, fontFamily: Fonts.bodyBold },
+
+  /* Links */
+  linkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 4,
+  },
+  linkText: { flex: 1, fontSize: 13 },
+  linkInputRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  linkInputFlex: { flex: 1 },
+  addLinkBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  /* Modals */
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: "rgba(0,0,0,0.6)",
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: 20,
   },
-  modalContent: {
-    backgroundColor: "#1E293B",
+  modalBox: {
     borderRadius: 20,
-    padding: 24,
+    padding: 20,
     width: "100%",
-    maxWidth: 400,
+    maxWidth: 380,
+    gap: 16,
     ...Platform.select({
       ios: {
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.3,
+        shadowOpacity: 0.25,
         shadowRadius: 16,
       },
-      android: {
-        elevation: 8,
-      },
+      android: { elevation: 8 },
     }),
   },
-  modalHeader: {
+  modalTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginBottom: 24,
+    gap: 10,
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: 18,
+    fontFamily: Fonts.displayRegular,
   },
-  datePickerContainer: {
-    gap: 16,
-    marginBottom: 24,
-  },
-  datePickerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  datePickerLabel: {
-    fontSize: 16,
-  },
-  datePickerInput: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 16,
+  modalDone: {
     paddingVertical: 12,
-    fontSize: 16,
-    textAlign: "center",
-    minWidth: 100,
-    fontFamily: Fonts.body,
-  },
-  modalActions: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  modalButton: {
-    flex: 1,
-  },
-  labelRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  inputHint: {
-    fontSize: 12,
-    opacity: 0.6,
-  },
-  imagesPreview: {
-    marginBottom: 12,
-  },
-  imagePreviewContainer: {
-    position: "relative",
-    marginRight: 12,
-  },
-  imagePreview: {
-    width: 100,
-    height: 100,
-    borderRadius: 12,
-    backgroundColor: "#f0f0f0",
-  },
-  removeImageButton: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.3,
-        shadowRadius: 4,
-      },
-      android: {
-        elevation: 4,
-      },
-    }),
-  },
-  uploadButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderStyle: "dashed",
-    minHeight: 60,
-  },
-  uploadButtonText: {
-    fontSize: 16,
-  },
-  linksList: {
-    gap: 8,
-    marginBottom: 12,
-  },
-  linkItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  linkText: {
-    flex: 1,
-    fontSize: 14,
-  },
-  removeLinkButton: {
-    padding: 4,
-  },
-  linkInputRow: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
-  },
-  linkInput: {
-    flex: 1,
-  },
-  addLinkButton: {
-    width: 52,
-    height: 52,
     borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
+  },
+  modalDoneText: {
+    color: "#fff",
+    fontFamily: Fonts.bodyBold,
+    fontSize: 15,
   },
 });

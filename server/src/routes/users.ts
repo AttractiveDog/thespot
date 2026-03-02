@@ -79,6 +79,36 @@ router.get(
   },
 );
 
+// ─── Search users ────────────────────────────────────────────────────────────
+
+// GET /users/search?q=<query>  – must be before /:id
+router.get(
+  "/search",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const q = ((req.query.q as string) || "").trim();
+      if (!q) {
+        res.json({ users: [] });
+        return;
+      }
+
+      const regex = new RegExp(q, "i");
+      const users = await User.find({
+        _id: { $ne: req.userId },
+        $or: [{ username: regex }, { displayName: regex }],
+      })
+        .select("username displayName profilePicture bio")
+        .limit(20)
+        .lean();
+
+      res.json({ users });
+    } catch (err: any) {
+      res.status(500).json({ error: "Server error", details: err.message });
+    }
+  },
+);
+
 // ─── /:id routes ───────────────────────────────────────────────────────────────
 
 // Get profile by userId
