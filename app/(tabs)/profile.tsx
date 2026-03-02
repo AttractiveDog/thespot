@@ -554,6 +554,182 @@ export default function ProfileScreen() {
           )}
         </Animated.View>
 
+        {/* ─── My Events ─── */}
+        {!isEditing && (
+          <Animated.View entering={FadeInDown.delay(160).duration(400)}>
+            {/* Section header */}
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionAccent} />
+              <ThemedText
+                style={[
+                  styles.sectionTitle,
+                  { fontFamily: Fonts.displayRegular },
+                ]}
+              >
+                My Events
+              </ThemedText>
+              <View style={{ flex: 1 }} />
+              <Pressable
+                onPress={() => setActiveModal("created")}
+                style={[styles.sectionBtn, { borderColor: colors.border }]}
+              >
+                <ThemedText
+                  style={[
+                    styles.sectionBtnText,
+                    { color: colors.tabIconDefault },
+                  ]}
+                >
+                  See all
+                </ThemedText>
+              </Pressable>
+            </View>
+
+            {stats.loading ? (
+              <ActivityIndicator
+                size="small"
+                color={colors.primary}
+                style={{ marginTop: 20 }}
+              />
+            ) : createdEvents.length === 0 ? (
+              <View
+                style={[
+                  styles.emptyInline,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <IconSymbol
+                  name="calendar.badge.plus"
+                  size={32}
+                  color={colors.tabIconDefault}
+                />
+                <ThemedText
+                  style={[
+                    styles.emptyInlineText,
+                    { color: colors.tabIconDefault },
+                  ]}
+                >
+                  No events created yet
+                </ThemedText>
+              </View>
+            ) : (
+              createdEvents.map((evt: any, i: number) => (
+                <Pressable
+                  key={evt._id || i}
+                  style={({ pressed }) => [
+                    styles.eventCard,
+                    {
+                      backgroundColor: colors.card,
+                      borderColor: colors.border,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                  onPress={() =>
+                    router.push(`/event-detail?eventId=${evt._id || evt.id}`)
+                  }
+                >
+                  {/* Date badge */}
+                  <View
+                    style={[
+                      styles.eventDateBadge,
+                      { backgroundColor: colors.primary + "18" },
+                    ]}
+                  >
+                    <ThemedText
+                      style={[
+                        styles.eventDateDay,
+                        {
+                          color: colors.primary,
+                          fontFamily: Fonts.displayRegular,
+                        },
+                      ]}
+                    >
+                      {new Date(evt.date).getDate()}
+                    </ThemedText>
+                    <ThemedText
+                      style={[styles.eventDateMon, { color: colors.primary }]}
+                    >
+                      {new Date(evt.date)
+                        .toLocaleString("en-US", { month: "short" })
+                        .toUpperCase()}
+                    </ThemedText>
+                  </View>
+
+                  {/* Info */}
+                  <View style={styles.eventCardInfo}>
+                    <ThemedText
+                      style={[
+                        styles.eventCardTitle,
+                        { fontFamily: Fonts.bodyBold },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {evt.title || "Untitled Event"}
+                    </ThemedText>
+                    {evt.description ? (
+                      <ThemedText
+                        style={[
+                          styles.eventCardDesc,
+                          { color: colors.tabIconDefault },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {evt.description}
+                      </ThemedText>
+                    ) : null}
+                    <View style={styles.eventCardMeta}>
+                      <IconSymbol
+                        name="clock.fill"
+                        size={11}
+                        color={colors.tabIconDefault}
+                      />
+                      <ThemedText
+                        style={[
+                          styles.eventCardMetaText,
+                          { color: colors.tabIconDefault },
+                        ]}
+                      >
+                        {evt.time}
+                      </ThemedText>
+                      {evt.location ? (
+                        <>
+                          <ThemedText
+                            style={{
+                              color: colors.tabIconDefault,
+                              fontSize: 11,
+                            }}
+                          >
+                            {" · "}
+                          </ThemedText>
+                          <IconSymbol
+                            name="location.fill"
+                            size={11}
+                            color={colors.tabIconDefault}
+                          />
+                          <ThemedText
+                            style={[
+                              styles.eventCardMetaText,
+                              { color: colors.tabIconDefault },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {evt.location}
+                          </ThemedText>
+                        </>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <IconSymbol
+                    name="chevron.right"
+                    size={15}
+                    color={colors.tabIconDefault}
+                  />
+                </Pressable>
+              ))
+            )}
+          </Animated.View>
+        )}
+
         <View style={{ height: 32 }} />
       </ScrollView>
 
@@ -1118,4 +1294,77 @@ const styles = StyleSheet.create({
   },
   rowName: { fontSize: 14 },
   rowUsername: { fontSize: 12, marginTop: 1 },
+
+  /* ─── My Events inline section ─── */
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 8,
+    marginBottom: 10,
+  },
+  sectionAccent: {
+    width: 3,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: "#EAB308", // primary yellow – matches app accent
+  },
+  sectionTitle: { fontSize: 17 },
+  sectionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  sectionBtnText: { fontSize: 12 },
+
+  eventCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.06,
+        shadowRadius: 4,
+      },
+      android: { elevation: 2 },
+    }),
+  },
+  eventDateBadge: {
+    width: 46,
+    height: 50,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  eventDateDay: { fontSize: 20, lineHeight: 22 },
+  eventDateMon: { fontSize: 10, letterSpacing: 0.5, marginTop: 1 },
+  eventCardInfo: { flex: 1, gap: 2 },
+  eventCardTitle: { fontSize: 15 },
+  eventCardDesc: { fontSize: 12, marginTop: 1 },
+  eventCardMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 3,
+    marginTop: 3,
+  },
+  eventCardMetaText: { fontSize: 11 },
+
+  emptyInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  emptyInlineText: { fontSize: 14 },
 });

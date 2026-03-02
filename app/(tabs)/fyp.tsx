@@ -1,6 +1,6 @@
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
+import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Event, SearchUser, getEvents, searchUsers } from "@/lib/api";
@@ -270,9 +270,10 @@ export default function FYPScreen() {
           { backgroundColor: colors.card, borderBottomColor: colors.border },
         ]}
       >
-        <ThemedText style={styles.headerTitle} type="title">
-          For You
-        </ThemedText>
+        <View
+          style={[styles.headerAccent, { backgroundColor: colors.primary }]}
+        />
+        <ThemedText style={styles.headerTitle}>For You</ThemedText>
       </View>
 
       {/* Transparent backdrop — tap to dismiss search */}
@@ -660,13 +661,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
+  },
+  headerAccent: {
+    width: 4,
+    height: 28,
+    borderRadius: 2,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 22,
+    fontFamily: Fonts.displayRegular,
   },
   scrollView: {
     flex: 1,
@@ -796,8 +806,8 @@ const styles = StyleSheet.create({
     zIndex: 9,
   },
   searchContainer: {
-    paddingHorizontal: 15,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderTopWidth: 1,
   },
   searchRow: {
@@ -816,8 +826,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     overflow: "hidden",
     position: "relative",
   },

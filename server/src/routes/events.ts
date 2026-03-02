@@ -420,6 +420,35 @@ router.get(
   },
 );
 
+// Get public events created by a specific user (for visitor profiles)
+router.get(
+  "/by-user/:userId",
+  requireAuth,
+  async (req: AuthenticatedRequest, res) => {
+    try {
+      const rawEvents = await Event.find({
+        createdBy: req.params.userId,
+        isPublic: true,
+        status: "active",
+      })
+        .populate("createdBy", "username displayName profilePicture")
+        .sort({ createdAt: -1 });
+
+      const events = rawEvents.map((event: any) => {
+        const eventObj = event.toObject();
+        return { ...eventObj, id: eventObj._id.toString() };
+      });
+
+      return res.json({ events });
+    } catch (error: any) {
+      console.error("Error fetching user events:", error);
+      return res
+        .status(500)
+        .json({ error: "Failed to fetch events", details: error.message });
+    }
+  },
+);
+
 // Get user's joined events
 router.get(
   "/user/attending",

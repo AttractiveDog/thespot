@@ -235,6 +235,31 @@ export async function getUserCreatedEvents(
   return response;
 }
 
+export async function getUserEventsByUserId(
+  userId: string,
+  token: string,
+): Promise<{ events: Event[] }> {
+  const response = await apiRequest(`/events/by-user/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.events) {
+    response.events = response.events.map((event: any) => ({
+      ...event,
+      images:
+        event.images?.map((img: string) =>
+          img.startsWith("/") ? `${getBaseUrl()}${img}` : img,
+        ) || [],
+      createdBy: {
+        ...event.createdBy,
+        profilePicture: event.createdBy?.profilePicture?.startsWith("/")
+          ? `${getBaseUrl()}${event.createdBy.profilePicture}`
+          : event.createdBy?.profilePicture,
+      },
+    }));
+  }
+  return response;
+}
+
 export async function getUserAttendingEvents(
   token: string,
 ): Promise<{ events: Event[] }> {

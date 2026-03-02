@@ -1,7 +1,7 @@
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
-import { Colors } from "@/constants/theme";
+import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Event, getBaseUrl, getEvents, getNotifications } from "@/lib/api";
@@ -288,37 +288,47 @@ export default function HomeScreen() {
           { backgroundColor: colors.card, borderBottomColor: colors.border },
         ]}
       >
-        <View>
-          <ThemedText style={styles.headerTitle} type="title">
-            Nearby Events
-          </ThemedText>
-          <ThemedText style={styles.headerSubtitle}>
-            {location
-              ? `Within ${radius}km of you`
-              : "Getting your location..."}
+        <View
+          style={[styles.headerAccent, { backgroundColor: colors.primary }]}
+        />
+        <View style={{ flex: 1 }}>
+          <ThemedText style={styles.headerTitle}>Nearby Events</ThemedText>
+          <ThemedText
+            style={[styles.headerSubtitle, { color: colors.tabIconDefault }]}
+          >
+            {location ? `Within ${radius}km of you` : "Getting your location…"}
           </ThemedText>
         </View>
         <View style={styles.headerRight}>
           <TouchableOpacity
-            style={[styles.iconButton, { backgroundColor: colors.background }]}
+            style={[
+              styles.iconButton,
+              { backgroundColor: colors.primary + "20" },
+            ]}
             onPress={() => router.push("/notifications")}
           >
-            <IconSymbol name="bell.fill" size={24} color={colors.text} />
+            <IconSymbol name="bell.fill" size={18} color={colors.primary} />
             {hasUnreadNotifications && (
-              <View
-                style={[styles.badge, { borderColor: colors.background }]}
-              />
+              <View style={[styles.badge, { borderColor: colors.card }]} />
             )}
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.iconButton, { backgroundColor: colors.background }]}
+            style={[
+              styles.iconButton,
+              { backgroundColor: colors.primary + "20" },
+            ]}
             onPress={openFilterModal}
           >
             <IconSymbol
               name="slider.horizontal.3"
-              size={24}
-              color={colors.text}
+              size={18}
+              color={colors.primary}
             />
+            {selectedTags.length > 0 && (
+              <View
+                style={[styles.filterDot, { backgroundColor: colors.primary }]}
+              />
+            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -820,37 +830,54 @@ const styles = StyleSheet.create({
   // ── Header ──────────────────────────────────────────────────────────────
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    padding: 20,
-    paddingTop: 60,
+    paddingHorizontal: 16,
+    paddingTop: 56,
+    paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
+  },
+  headerAccent: {
+    width: 4,
+    height: 28,
+    borderRadius: 2,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 22,
+    fontFamily: Fonts.displayRegular,
   },
   headerSubtitle: {
-    fontSize: 14,
-    opacity: 0.6,
-    marginTop: 4,
+    fontSize: 12,
+    marginTop: 1,
   },
   headerRight: {
     flexDirection: "row",
     gap: 8,
   },
   iconButton: {
-    padding: 10,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
   },
   badge: {
     position: "absolute",
-    top: 8,
-    right: 10,
-    width: 10,
-    height: 10,
+    top: 6,
+    right: 6,
+    width: 9,
+    height: 9,
     borderRadius: 5,
     backgroundColor: "#E0222A",
     borderWidth: 2,
+  },
+  filterDot: {
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
   },
   filterButton: {
     padding: 10,
