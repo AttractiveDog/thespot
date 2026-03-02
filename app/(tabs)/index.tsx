@@ -1,30 +1,41 @@
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
-import { ModernInput } from "@/components/ui/modern-input";
 import { Colors } from "@/constants/theme";
+import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { Event, getBaseUrl, getEvents } from "@/lib/api";
+import { Event, getBaseUrl, getEvents, getNotifications } from "@/lib/api";
 import * as Location from "expo-location";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Image,
+    Keyboard,
+    KeyboardAvoidingView,
     Modal,
+    Platform,
     RefreshControl,
     ScrollView,
     StyleSheet,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
+import Animated, {
+    FadeIn,
+    SlideInUp,
+    SlideOutUp,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const colors = Colors[colorScheme];
+  const insets = useSafeAreaInsets();
+  const { token } = useAuth();
 
   const [location, setLocation] = useState<{
     latitude: number;
@@ -39,8 +50,60 @@ export default function HomeScreen() {
   const [radius, setRadius] = useState(10); // Default 10km
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
-  const [tempRadius, setTempRadius] = useState(10);
+
+  // Temp state — only applied when user taps "Apply"
+  const [tempRadius, setTempRadius] = useState("10");
   const [tempTags, setTempTags] = useState("");
+  const [tempSelectedTags, setTempSelectedTags] = useState<string[]>([]);
+
+  const radiusInputRef = useRef<TextInput>(null);
+  const tagsInputRef = useRef<TextInput>(null);
+
+  // Notification alert floater
+  const [newNotifCount, setNewNotifCount] = useState(0);
+  const [showNotifAlert, setShowNotifAlert] = useState(false);
+  const prevUnreadRef = useRef<number | null>(null);
+  const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const dismissAlert = useCallback(() => {
+    if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+    setShowNotifAlert(false);
+  }, []);
+
+  const pollNotifications = useCallback(async () => {
+    if (!token) return;
+    try {
+      const res = await getNotifications(token);
+      const unreadCount = res.notifications.filter((n) => !n.read).length;
+      if (
+        prevUnreadRef.current !== null &&
+        unreadCount > prevUnreadRef.current
+      ) {
+        const diff = unreadCount - prevUnreadRef.current;
+        setNewNotifCount(diff);
+        setShowNotifAlert(true);
+        if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+        alertTimerRef.current = setTimeout(
+          () => setShowNotifAlert(false),
+          4000,
+        );
+      }
+      prevUnreadRef.current = unreadCount;
+    } catch {
+      // silent
+    }
+  }, [token]);
+
+  // Start polling on mount, stop on unmount
+  useEffect(() => {
+    pollNotifications();
+    pollIntervalRef.current = setInterval(pollNotifications, 30_000);
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+      if (alertTimerRef.current) clearTimeout(alertTimerRef.current);
+    };
+  }, [pollNotifications]);
 
   // Common tags
   const commonTags = [
@@ -145,24 +208,44 @@ export default function HomeScreen() {
     );
   };
 
+  const openFilterModal = () => {
+    setTempRadius(radius.toString());
+    setTempTags(selectedTags.filter((t) => !commonTags.includes(t)).join(", "));
+    setTempSelectedTags([...selectedTags]);
+    setFilterModalVisible(true);
+  };
+
   const applyFilters = () => {
-    setRadius(tempRadius);
-    if (tempTags.trim()) {
-      const tags = tempTags
-        .split(",")
-        .map((t) => t.trim())
-        .filter((t) => t);
-      setSelectedTags(tags);
-    }
+    Keyboard.dismiss();
+    let finalRadius = parseInt(tempRadius, 10);
+    if (isNaN(finalRadius) || finalRadius < 1) finalRadius = 10;
+    if (finalRadius > 100) finalRadius = 100;
+    setRadius(finalRadius);
+
+    // Merge common tag selections with any custom typed tags
+    const customTagList = tempTags
+      .split(",")
+      .map((t) => t.trim())
+      .filter((t) => t);
+    const merged = Array.from(new Set([...tempSelectedTags, ...customTagList]));
+    setSelectedTags(merged);
     setFilterModalVisible(false);
   };
 
   const resetFilters = () => {
-    setTempRadius(10);
+    Keyboard.dismiss();
+    setTempRadius("10");
     setTempTags("");
+    setTempSelectedTags([]);
     setRadius(10);
     setSelectedTags([]);
     setFilterModalVisible(false);
+  };
+
+  const toggleTempTag = (tag: string) => {
+    setTempSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
   };
 
   return (
@@ -170,6 +253,31 @@ export default function HomeScreen() {
       entering={FadeIn.duration(800)}
       style={[styles.container, { backgroundColor: colors.background }]}
     >
+      {/* New Notification Alert Floater */}
+      {showNotifAlert && (
+        <Animated.View
+          entering={SlideInUp.duration(350).springify()}
+          exiting={SlideOutUp.duration(300)}
+          style={[styles.notifFloater, { top: insets.top + 12 }]}
+        >
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.notifFloaterInner}
+            onPress={() => {
+              dismissAlert();
+              router.push("/notifications");
+            }}
+          >
+            <View style={styles.notifFloaterDot} />
+            <ThemedText style={styles.notifFloaterText}>
+              {newNotifCount === 1
+                ? "1 new notification"
+                : `${newNotifCount} new notifications`}
+            </ThemedText>
+            <IconSymbol name="xmark" size={12} color="#fff" />
+          </TouchableOpacity>
+        </Animated.View>
+      )}
       {/* Header */}
       <View
         style={[
@@ -196,11 +304,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.iconButton, { backgroundColor: colors.background }]}
-            onPress={() => {
-              setTempRadius(radius);
-              setTempTags(selectedTags.join(", "));
-              setFilterModalVisible(true);
-            }}
+            onPress={openFilterModal}
           >
             <IconSymbol
               name="slider.horizontal.3"
@@ -312,122 +416,221 @@ export default function HomeScreen() {
         visible={filterModalVisible}
         animationType="slide"
         transparent={true}
-        onRequestClose={() => setFilterModalVisible(false)}
+        statusBarTranslucent
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setFilterModalVisible(false);
+        }}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHeader}>
-              <ThemedText style={styles.modalTitle} type="title">
-                Filters
-              </ThemedText>
-              <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
-                <IconSymbol
-                  name="xmark.circle.fill"
-                  size={28}
-                  color={colors.icon}
-                />
-              </TouchableOpacity>
-            </View>
+          {/* Tapping the dark backdrop closes the modal */}
+          <TouchableOpacity
+            style={StyleSheet.absoluteFillObject}
+            activeOpacity={1}
+            onPress={() => {
+              Keyboard.dismiss();
+              setFilterModalVisible(false);
+            }}
+          />
 
-            <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                Radius (km)
-              </ThemedText>
-              <ModernInput
-                placeholder="Enter radius in km"
-                value={tempRadius.toString()}
-                onChangeText={(text) => {
-                  const num = parseInt(text) || 10;
-                  setTempRadius(Math.max(1, Math.min(100, num)));
-                }}
-                keyboardType="numeric"
-              />
-              <View style={styles.radiusOptions}>
-                {[5, 10, 20, 50].map((r) => (
-                  <TouchableOpacity
-                    key={r}
-                    style={[
-                      styles.radiusOption,
-                      { backgroundColor: colors.background },
-                      tempRadius === r && { backgroundColor: colors.primary },
-                    ]}
-                    onPress={() => setTempRadius(r)}
-                  >
-                    <ThemedText
-                      style={[
-                        styles.radiusOptionText,
-                        {
-                          color:
-                            tempRadius === r ? colors.background : colors.text,
-                        },
-                      ]}
-                    >
-                      {r}km
-                    </ThemedText>
-                  </TouchableOpacity>
-                ))}
+          {/* Sheet */}
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={styles.modalKAV}
+          >
+            <View
+              style={[styles.modalContent, { backgroundColor: colors.card }]}
+            >
+              {/* Handle bar */}
+              <View style={styles.handleBar} />
+
+              {/* Header */}
+              <View style={styles.modalHeader}>
+                <ThemedText style={styles.modalTitle} type="title">
+                  Filters
+                </ThemedText>
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setFilterModalVisible(false);
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <IconSymbol
+                    name="xmark.circle.fill"
+                    size={28}
+                    color={colors.icon}
+                  />
+                </TouchableOpacity>
               </View>
-            </View>
 
-            <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                Common Tags
-              </ThemedText>
-              <View style={styles.commonTags}>
-                {commonTags.map((tag) => (
-                  <TouchableOpacity
-                    key={tag}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                bounces={false}
+                contentContainerStyle={styles.modalScrollContent}
+              >
+                {/* Radius */}
+                <View style={styles.filterSection}>
+                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
+                    Radius (km)
+                  </ThemedText>
+                  <View
                     style={[
-                      styles.commonTag,
-                      { backgroundColor: colors.background },
-                      selectedTags.includes(tag) && {
-                        backgroundColor: colors.primary,
+                      styles.rawInputContainer,
+                      {
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
                       },
                     ]}
-                    onPress={() => toggleTag(tag)}
                   >
+                    <TextInput
+                      ref={radiusInputRef}
+                      style={[styles.rawInput, { color: colors.text }]}
+                      value={tempRadius}
+                      onChangeText={(text) =>
+                        setTempRadius(text.replace(/[^0-9]/g, ""))
+                      }
+                      keyboardType="number-pad"
+                      returnKeyType="done"
+                      onSubmitEditing={Keyboard.dismiss}
+                      placeholderTextColor={colors.icon}
+                      placeholder="10"
+                      maxLength={3}
+                      selectTextOnFocus
+                    />
                     <ThemedText
-                      style={[
-                        styles.commonTagText,
-                        {
-                          color: selectedTags.includes(tag)
-                            ? colors.background
-                            : colors.text,
-                        },
-                      ]}
+                      style={[styles.rawInputSuffix, { color: colors.icon }]}
                     >
-                      {tag}
+                      km
                     </ThemedText>
-                  </TouchableOpacity>
-                ))}
+                  </View>
+
+                  <View style={styles.radiusOptions}>
+                    {[5, 10, 20, 50].map((r) => (
+                      <TouchableOpacity
+                        key={r}
+                        style={[
+                          styles.radiusOption,
+                          { backgroundColor: colors.background },
+                          tempRadius === r.toString() && {
+                            backgroundColor: colors.primary,
+                          },
+                        ]}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setTempRadius(r.toString());
+                        }}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.radiusOptionText,
+                            {
+                              color:
+                                tempRadius === r.toString()
+                                  ? colors.background
+                                  : colors.text,
+                            },
+                          ]}
+                        >
+                          {r}km
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Common Tags */}
+                <View style={styles.filterSection}>
+                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
+                    Common Tags
+                  </ThemedText>
+                  <View style={styles.commonTags}>
+                    {commonTags.map((tag) => (
+                      <TouchableOpacity
+                        key={tag}
+                        style={[
+                          styles.commonTag,
+                          { backgroundColor: colors.background },
+                          tempSelectedTags.includes(tag) && {
+                            backgroundColor: colors.primary,
+                          },
+                        ]}
+                        onPress={() => toggleTempTag(tag)}
+                      >
+                        <ThemedText
+                          style={[
+                            styles.commonTagText,
+                            {
+                              color: tempSelectedTags.includes(tag)
+                                ? colors.background
+                                : colors.text,
+                            },
+                          ]}
+                        >
+                          {tag}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Custom Tags */}
+                <View style={styles.filterSection}>
+                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
+                    Custom Tags (comma-separated)
+                  </ThemedText>
+                  <View
+                    style={[
+                      styles.rawInputContainer,
+                      {
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                      },
+                    ]}
+                  >
+                    <TextInput
+                      ref={tagsInputRef}
+                      style={[styles.rawInput, { color: colors.text, flex: 1 }]}
+                      value={tempTags}
+                      onChangeText={setTempTags}
+                      placeholder="e.g., hiking, concert, party"
+                      placeholderTextColor={colors.icon}
+                      returnKeyType="done"
+                      onSubmitEditing={Keyboard.dismiss}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                    />
+                  </View>
+                </View>
+              </ScrollView>
+
+              {/* Action buttons pinned OUTSIDE ScrollView — always visible */}
+              <View
+                style={[styles.modalActions, { borderTopColor: colors.border }]}
+              >
+                <ModernButton
+                  title="Reset"
+                  onPress={resetFilters}
+                  variant="outline"
+                  style={styles.modalButton}
+                />
+                <ModernButton
+                  title="Apply"
+                  onPress={applyFilters}
+                  style={styles.modalButton}
+                />
               </View>
             </View>
+          </KeyboardAvoidingView>
 
-            <View style={styles.filterSection}>
-              <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                Custom Tags (comma-separated)
-              </ThemedText>
-              <ModernInput
-                placeholder="e.g., hiking, concert, party"
-                value={tempTags}
-                onChangeText={setTempTags}
-              />
-            </View>
-
-            <View style={styles.modalActions}>
-              <ModernButton
-                title="Reset"
-                onPress={resetFilters}
-                variant="outline"
-                style={styles.modalButton}
-              />
-              <ModernButton
-                title="Apply"
-                onPress={applyFilters}
-                style={styles.modalButton}
-              />
-            </View>
-          </View>
+          {/* Gap-filler: card color extending to screen bottom edge */}
+          <View
+            style={{
+              backgroundColor: colors.card,
+              height: Math.max(insets.bottom, 20),
+            }}
+          />
         </View>
       </Modal>
     </Animated.View>
@@ -572,6 +775,41 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  // ── Notification floater ────────────────────────────────────────────────
+  notifFloater: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 999,
+    alignItems: "center",
+  },
+  notifFloaterInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#E0222A",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 100,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  notifFloaterDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#fff",
+  },
+  notifFloaterText: {
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  // ── Header ──────────────────────────────────────────────────────────────
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -770,11 +1008,43 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "flex-end",
   },
+  modalKAV: {
+    width: "100%",
+  },
+  handleBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(0,0,0,0.15)",
+    alignSelf: "center",
+    marginBottom: 16,
+  },
   modalContent: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 24,
-    maxHeight: "80%",
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 32,
+    maxHeight: "85%",
+  },
+  rawInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    minHeight: 52,
+  },
+  rawInput: {
+    fontSize: 16,
+    padding: 0,
+    margin: 0,
+  },
+  rawInputSuffix: {
+    fontSize: 16,
+    marginLeft: 4,
+    opacity: 0.5,
   },
   modalHeader: {
     flexDirection: "row",
@@ -824,7 +1094,13 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: "row",
     gap: 12,
-    marginTop: 8,
+    paddingTop: 16,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    marginTop: 4,
+  },
+  modalScrollContent: {
+    paddingBottom: 8,
   },
   modalButton: {
     flex: 1,

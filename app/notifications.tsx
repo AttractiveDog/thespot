@@ -2,6 +2,7 @@ import { useRouter as useExpoRouter, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import {
     ActivityIndicator,
+    Alert,
     FlatList,
     StyleSheet,
     TouchableOpacity,
@@ -10,10 +11,12 @@ import {
 
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
+import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
+    acceptFollowRequest,
+    declineFollowRequest,
     getNotifications,
     markAllNotificationsAsRead,
     markNotificationAsRead,
@@ -29,6 +32,7 @@ export default function NotificationsScreen() {
   const [notifications, setNotifications] = useState<NotificationData[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [respondingTo, setRespondingTo] = useState<string | null>(null);
 
   const fetchNotifications = async () => {
     if (!token) return;
@@ -66,6 +70,13 @@ export default function NotificationsScreen() {
   };
 
   const handleNotificationPress = async (notification: NotificationData) => {
+    if (notification.type === "FOLLOW_REQUEST") {
+      if (notification.sender?._id) {
+        router.push(`/user-profile?userId=${notification.sender._id}` as any);
+      }
+      return;
+    }
+
     if (!notification.read && token) {
       try {
         await markNotificationAsRead(notification._id, token);
@@ -80,11 +91,49 @@ export default function NotificationsScreen() {
     }
 
     // Navigate based on type
+    if (notification.type === "FOLLOW_ACCEPTED" && notification.sender?._id) {
+      router.push(`/user-profile?userId=${notification.sender._id}` as any);
+      return;
+    }
     if (notification.event?._id) {
       router.push({
         pathname: "/event-detail",
         params: { eventId: notification.event._id },
       });
+    }
+  };
+
+  const handleAcceptRequest = async (notification: NotificationData) => {
+    if (!token || !notification.sender?._id) return;
+    setRespondingTo(notification._id);
+    try {
+      await acceptFollowRequest(notification.sender._id, token);
+      setNotifications((prev) =>
+        prev.filter((n) => n._id !== notification._id),
+      );
+      Alert.alert(
+        "✓ Accepted",
+        `${notification.sender.displayName || notification.sender.username} is now following you.`,
+      );
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to accept request");
+    } finally {
+      setRespondingTo(null);
+    }
+  };
+
+  const handleDeclineRequest = async (notification: NotificationData) => {
+    if (!token || !notification.sender?._id) return;
+    setRespondingTo(notification._id);
+    try {
+      await declineFollowRequest(notification.sender._id, token);
+      setNotifications((prev) =>
+        prev.filter((n) => n._id !== notification._id),
+      );
+    } catch (err: any) {
+      Alert.alert("Error", err.message || "Failed to decline request");
+    } finally {
+      setRespondingTo(null);
     }
   };
 
@@ -102,59 +151,132 @@ export default function NotificationsScreen() {
       case "NEW_NEARBY_EVENT":
         return "calendar.badge.plus";
       case "EVENT_JOINED":
-        return "person.fill.badge.plus";
+        return "person.fill";
       case "NEW_CHAT_MESSAGE":
         return "message.fill";
+      case "FOLLOW_REQUEST":
+        return "person.fill";
+      case "FOLLOW_ACCEPTED":
+        return "checkmark.circle.fill";
       default:
         return "bell.fill";
     }
   };
 
-  const renderItem = ({ item }: { item: NotificationData }) => (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={() => handleNotificationPress(item)}
-      style={[
-        styles.notificationCard,
-        { backgroundColor: colors.card, opacity: item.read ? 0.7 : 1 },
-      ]}
-    >
-      <View
+  const getIconColor = (type: string) => {
+    switch (type) {
+      case "FOLLOW_REQUEST":
+        return colors.secondary;
+      case "FOLLOW_ACCEPTED":
+        return "#10B981";
+      default:
+        return colors.primary;
+    }
+  };
+
+  const renderItem = ({ item }: { item: NotificationData }) => {
+    const isFollowRequest = item.type === "FOLLOW_REQUEST";
+    const isResponding = respondingTo === item._id;
+    const iconColor = getIconColor(item.type);
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.7}
+        onPress={() => handleNotificationPress(item)}
         style={[
-          styles.iconContainer,
-          { backgroundColor: colors.primary + "20" },
+          styles.notificationCard,
+          {
+            backgroundColor: colors.card,
+            opacity: item.read && !isFollowRequest ? 0.7 : 1,
+          },
+          isFollowRequest
+            ? { borderWidth: 1, borderColor: colors.secondary + "40" }
+            : null,
         ]}
       >
-        <IconSymbol
-          name={getIcon(item.type) as any}
-          size={24}
-          color={colors.primary}
-        />
-      </View>
-      <View style={styles.textContent}>
         <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
+          style={[styles.iconContainer, { backgroundColor: iconColor + "20" }]}
         >
-          <ThemedText style={styles.title} type="defaultSemiBold">
-            {item.title}
+          <IconSymbol
+            name={getIcon(item.type) as any}
+            size={24}
+            color={iconColor}
+          />
+        </View>
+        <View style={styles.textContent}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <ThemedText style={styles.title} type="defaultSemiBold">
+              {item.title}
+            </ThemedText>
+            {!item.read && !isFollowRequest && (
+              <View
+                style={[styles.unreadDot, { backgroundColor: colors.primary }]}
+              />
+            )}
+          </View>
+          <ThemedText style={styles.message}>{item.message}</ThemedText>
+          <ThemedText style={[styles.time, { color: colors.icon }]}>
+            {formatTime(item.createdAt)}
           </ThemedText>
-          {!item.read && (
-            <View
-              style={[styles.unreadDot, { backgroundColor: colors.primary }]}
-            />
+
+          {/* Follow Request Actions */}
+          {isFollowRequest && (
+            <>
+              <ThemedText
+                style={{
+                  fontSize: 13,
+                  marginTop: 12,
+                  marginBottom: -4,
+                  color: colors.primary,
+                }}
+              >
+                Tap to view profile before accepting
+              </ThemedText>
+              <View style={styles.requestActions}>
+                <TouchableOpacity
+                  style={[
+                    styles.acceptBtn,
+                    { backgroundColor: colors.secondary },
+                  ]}
+                  onPress={() => handleAcceptRequest(item)}
+                  disabled={isResponding}
+                >
+                  {isResponding ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <>
+                      <IconSymbol name="checkmark" size={14} color="#fff" />
+                      <ThemedText style={styles.actionBtnText}>
+                        Accept
+                      </ThemedText>
+                    </>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.declineBtn, { borderColor: colors.border }]}
+                  onPress={() => handleDeclineRequest(item)}
+                  disabled={isResponding}
+                >
+                  <IconSymbol name="xmark" size={14} color={colors.text} />
+                  <ThemedText
+                    style={[styles.actionBtnText, { color: colors.text }]}
+                  >
+                    Decline
+                  </ThemedText>
+                </TouchableOpacity>
+              </View>
+            </>
           )}
         </View>
-        <ThemedText style={styles.message}>{item.message}</ThemedText>
-        <ThemedText style={[styles.time, { color: colors.icon }]}>
-          {formatTime(item.createdAt)}
-        </ThemedText>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -175,7 +297,7 @@ export default function NotificationsScreen() {
         </ThemedText>
         <TouchableOpacity onPress={handleMarkAllRead}>
           <IconSymbol
-            name="checkmark.circle"
+            name="checkmark.circle.fill"
             size={24}
             color={colors.primary}
           />
@@ -196,7 +318,7 @@ export default function NotificationsScreen() {
           refreshing={refreshing}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <IconSymbol name="bell.slash" size={48} color={colors.icon} />
+              <IconSymbol name="bell.fill" size={48} color={colors.icon} />
               <ThemedText style={styles.emptyText}>
                 No notifications yet
               </ThemedText>
@@ -277,5 +399,34 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 16,
     opacity: 0.6,
+  },
+  requestActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 12,
+  },
+  acceptBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  declineBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+  },
+  actionBtnText: {
+    fontSize: 14,
+    fontFamily: Fonts.bodyBold,
+    color: "#fff",
   },
 });

@@ -165,6 +165,15 @@ function RootNavigator() {
         }}
       />
       <Stack.Screen
+        name="user-profile"
+        options={{
+          headerShown: false,
+          animation: "slide_from_right",
+          animationDuration: 350,
+          contentStyle: { backgroundColor },
+        }}
+      />
+      <Stack.Screen
         name="modal"
         options={{ presentation: "modal", title: "Modal" }}
       />

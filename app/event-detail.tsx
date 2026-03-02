@@ -14,6 +14,7 @@ import {
     leaveEvent,
 } from "@/lib/api";
 import { LinearGradient } from "expo-linear-gradient";
+
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -610,25 +611,42 @@ export default function EventDetailScreen() {
               >
                 Organizer
               </ThemedText>
-              <View
+              <Pressable
                 style={[styles.organizerCard, { backgroundColor: colors.card }]}
+                onPress={() => {
+                  setActiveModal(null);
+                  router.push(
+                    `/user-profile?userId=${event.createdBy.id || (event.createdBy as any)._id}`,
+                  );
+                }}
               >
-                <View
-                  style={[
-                    styles.organizerAvatar,
-                    { backgroundColor: colors.primary },
-                  ]}
-                >
-                  <ThemedText
+                {event.createdBy.profilePicture ? (
+                  <Image
+                    source={{
+                      uri: event.createdBy.profilePicture.startsWith("/")
+                        ? `${getBaseUrl()}${event.createdBy.profilePicture}`
+                        : event.createdBy.profilePicture,
+                    }}
+                    style={[styles.organizerAvatar, { borderRadius: 22 }]}
+                  />
+                ) : (
+                  <View
                     style={[
-                      styles.organizerInitial,
-                      { color: colors.background, fontFamily: Fonts.display },
+                      styles.organizerAvatar,
+                      { backgroundColor: colors.primary },
                     ]}
                   >
-                    {event.createdBy.displayName?.[0] ||
-                      event.createdBy.username[0]}
-                  </ThemedText>
-                </View>
+                    <ThemedText
+                      style={[
+                        styles.organizerInitial,
+                        { color: colors.background, fontFamily: Fonts.display },
+                      ]}
+                    >
+                      {event.createdBy.displayName?.[0] ||
+                        event.createdBy.username[0]}
+                    </ThemedText>
+                  </View>
+                )}
                 <View style={styles.organizerInfo}>
                   <ThemedText
                     style={[
@@ -659,7 +677,7 @@ export default function EventDetailScreen() {
                     color={colors.primary}
                   />
                 </Pressable>
-              </View>
+              </Pressable>
             </View>
 
             {/* Event Images */}
@@ -811,32 +829,57 @@ export default function EventDetailScreen() {
           >
             {chatMessages.map((msg, index) => (
               <View key={msg.id} style={styles.messageRow}>
-                <View
-                  style={[
-                    styles.chatAvatarContainer,
-                    { backgroundColor: colors.card },
-                  ]}
+                <Pressable
+                  onPress={() => {
+                    setActiveModal(null);
+                    router.push(`/user-profile?userId=${msg.userId}`);
+                  }}
                 >
-                  <ThemedText
-                    style={[
-                      styles.chatAvatarText,
-                      { color: colors.primary, fontFamily: Fonts.bodyBold },
-                    ]}
-                  >
-                    {msg.username[0]}
-                  </ThemedText>
-                </View>
+                  {msg.profilePicture ? (
+                    <Image
+                      source={{
+                        uri: msg.profilePicture.startsWith("/")
+                          ? `${getBaseUrl()}${msg.profilePicture}`
+                          : msg.profilePicture,
+                      }}
+                      style={styles.chatAvatarImage}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.chatAvatarContainer,
+                        { backgroundColor: colors.card },
+                      ]}
+                    >
+                      <ThemedText
+                        style={[
+                          styles.chatAvatarText,
+                          { color: colors.primary, fontFamily: Fonts.bodyBold },
+                        ]}
+                      >
+                        {msg.username[0]}
+                      </ThemedText>
+                    </View>
+                  )}
+                </Pressable>
 
                 <View style={styles.messageContent}>
                   <View style={styles.messageHeader}>
-                    <ThemedText
-                      style={[
-                        styles.messageUsername,
-                        { color: colors.icon, fontFamily: Fonts.bodyBold },
-                      ]}
+                    <Pressable
+                      onPress={() => {
+                        setActiveModal(null);
+                        router.push(`/user-profile?userId=${msg.userId}`);
+                      }}
                     >
-                      {msg.username}
-                    </ThemedText>
+                      <ThemedText
+                        style={[
+                          styles.messageUsername,
+                          { color: colors.primary, fontFamily: Fonts.bodyBold },
+                        ]}
+                      >
+                        {msg.username}
+                      </ThemedText>
+                    </Pressable>
                     <ThemedText
                       style={[styles.messageDot, { color: colors.icon }]}
                     >
@@ -952,33 +995,50 @@ export default function EventDetailScreen() {
           >
             {event.attendees && event.attendees.length > 0 ? (
               event.attendees.map((attendee: any, index: number) => (
-                <View
+                <Pressable
                   key={index}
                   style={[
                     styles.attendeeCard,
                     { backgroundColor: colors.card },
                   ]}
+                  onPress={() => {
+                    setActiveModal(null);
+                    const attendeeId = attendee._id || attendee.id;
+                    if (attendeeId)
+                      router.push(`/user-profile?userId=${attendeeId}`);
+                  }}
                 >
-                  <View
-                    style={[
-                      styles.attendeeAvatar,
-                      { backgroundColor: colors.primary },
-                    ]}
-                  >
-                    <ThemedText
+                  {attendee.profilePicture ? (
+                    <Image
+                      source={{
+                        uri: attendee.profilePicture.startsWith("/")
+                          ? `${getBaseUrl()}${attendee.profilePicture}`
+                          : attendee.profilePicture,
+                      }}
+                      style={[styles.attendeeAvatar, { borderRadius: 22 }]}
+                    />
+                  ) : (
+                    <View
                       style={[
-                        styles.attendeeInitial,
-                        {
-                          color: colors.background,
-                          fontFamily: Fonts.bodyBold,
-                        },
+                        styles.attendeeAvatar,
+                        { backgroundColor: colors.primary },
                       ]}
                     >
-                      {attendee.displayName?.[0] ||
-                        attendee.username?.[0] ||
-                        "A"}
-                    </ThemedText>
-                  </View>
+                      <ThemedText
+                        style={[
+                          styles.attendeeInitial,
+                          {
+                            color: colors.background,
+                            fontFamily: Fonts.bodyBold,
+                          },
+                        ]}
+                      >
+                        {attendee.displayName?.[0] ||
+                          attendee.username?.[0] ||
+                          "A"}
+                      </ThemedText>
+                    </View>
+                  )}
                   <View style={styles.attendeeInfo}>
                     <ThemedText
                       style={[
@@ -999,7 +1059,12 @@ export default function EventDetailScreen() {
                       </ThemedText>
                     )}
                   </View>
-                </View>
+                  <IconSymbol
+                    name="chevron.right"
+                    size={18}
+                    color={colors.icon}
+                  />
+                </Pressable>
               ))
             ) : (
               <View style={styles.emptyState}>
@@ -1273,9 +1338,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   chatAvatarContainer: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: "center",
     alignItems: "center",
     marginTop: 2,
@@ -1283,6 +1348,12 @@ const styles = StyleSheet.create({
   chatAvatarText: {
     fontSize: 12,
     fontWeight: "bold",
+  },
+  chatAvatarImage: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginTop: 2,
   },
   messageContent: {
     flex: 1,

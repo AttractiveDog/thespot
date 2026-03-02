@@ -272,6 +272,7 @@ export interface ApiUser {
   bio?: string | null;
   interests?: string[];
   locationEnabled?: boolean;
+  isPrivate?: boolean;
 }
 
 export interface UpdateProfilePayload {
@@ -281,6 +282,7 @@ export interface UpdateProfilePayload {
   interests?: string[];
   profilePicture?: string | null;
   locationEnabled?: boolean;
+  isPrivate?: boolean;
 }
 
 export async function getMe(token: string): Promise<{ user: ApiUser }> {
@@ -397,7 +399,12 @@ export interface NotificationData {
     profilePicture: string;
   };
   event?: { _id: string; title: string };
-  type: "NEW_NEARBY_EVENT" | "EVENT_JOINED" | "NEW_CHAT_MESSAGE";
+  type:
+    | "NEW_NEARBY_EVENT"
+    | "EVENT_JOINED"
+    | "NEW_CHAT_MESSAGE"
+    | "FOLLOW_REQUEST"
+    | "FOLLOW_ACCEPTED";
   title: string;
   message: string;
   read: boolean;
@@ -434,5 +441,107 @@ export async function markAllNotificationsAsRead(
     headers: {
       Authorization: `Bearer ${token}`,
     },
+  });
+}
+
+export async function getUserProfile(
+  userId: string,
+  token: string,
+): Promise<{ user: any }> {
+  const response = await apiRequest(`/users/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.user) {
+    response.user = {
+      ...response.user,
+      profilePicture: response.user.profilePicture?.startsWith("/")
+        ? `${getBaseUrl()}${response.user.profilePicture}`
+        : response.user.profilePicture,
+    };
+  }
+  return response;
+}
+
+export async function followUser(userId: string, token: string): Promise<any> {
+  return apiRequest(`/users/${userId}/follow`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function unfollowUser(
+  userId: string,
+  token: string,
+): Promise<any> {
+  return apiRequest(`/users/${userId}/unfollow`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function cancelFollowRequest(
+  userId: string,
+  token: string,
+): Promise<any> {
+  return apiRequest(`/users/${userId}/cancel-request`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function acceptFollowRequest(
+  requesterId: string,
+  token: string,
+): Promise<any> {
+  return apiRequest(`/users/${requesterId}/accept-request`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function declineFollowRequest(
+  requesterId: string,
+  token: string,
+): Promise<any> {
+  return apiRequest(`/users/${requesterId}/decline-request`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function togglePrivacy(
+  isPrivate: boolean,
+  token: string,
+): Promise<{ isPrivate: boolean; message: string }> {
+  return apiRequest(`/users/me/privacy`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ isPrivate }),
+  });
+}
+
+export async function getFollowRequests(
+  token: string,
+): Promise<{ followRequests: any[] }> {
+  return apiRequest(`/users/me/follow-requests`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function getUserFollowers(
+  userId: string,
+  token: string,
+): Promise<{ followers: any[] }> {
+  return apiRequest(`/users/${userId}/followers`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function getUserFollowing(
+  userId: string,
+  token: string,
+): Promise<{ following: any[] }> {
+  return apiRequest(`/users/${userId}/following`, {
+    headers: { Authorization: `Bearer ${token}` },
   });
 }

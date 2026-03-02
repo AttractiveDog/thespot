@@ -1,11 +1,14 @@
 // Fallback for using MaterialIcons on Android and web.
 
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { SymbolViewProps, SymbolWeight } from 'expo-symbols';
-import { ComponentProps } from 'react';
-import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { SymbolViewProps, SymbolWeight } from "expo-symbols";
+import { ComponentProps } from "react";
+import { OpaqueColorValue, type StyleProp, type TextStyle } from "react-native";
 
-type IconMapping = Record<SymbolViewProps['name'], ComponentProps<typeof MaterialIcons>['name']>;
+type IconMapping = Record<
+  SymbolViewProps["name"],
+  ComponentProps<typeof MaterialIcons>["name"]
+>;
 type IconSymbolName = keyof typeof MAPPING;
 
 /**
@@ -15,54 +18,72 @@ type IconSymbolName = keyof typeof MAPPING;
  */
 const MAPPING = {
   // Existing
-  'house.fill': 'home',
-  'paperplane.fill': 'send',
-  'lock.fill': 'lock',
-  'chevron.left.forwardslash.chevron.right': 'code',
-  'chevron.right': 'chevron-right',
+  "house.fill": "home",
+  "paperplane.fill": "send",
+  "lock.fill": "lock",
+  "chevron.left.forwardslash.chevron.right": "code",
+  "chevron.right": "chevron-right",
 
   // Added mappings used across the app
-  'slider.horizontal.3': 'tune',
-  'xmark.circle.fill': 'cancel',
-  'exclamationmark.triangle.fill': 'warning',
-  'calendar.badge.exclamationmark': 'event-busy',
-  'calendar': 'event',
-  'location.fill': 'place',
-  'location': 'place',
-  'person.2.fill': 'group',
-  'person.2': 'group',
-  'sparkles': 'auto-awesome',
-  'person.circle.fill': 'account-circle',
-  'clock': 'schedule',
-  'clock.fill': 'schedule',
-  'info.circle': 'info',
-  'plus.circle': 'add-circle',
-  'lightbulb': 'lightbulb',
-  'lightbulb.fill': 'lightbulb',
-  'tag': 'label',
-  'tag.fill': 'label',
-  'gear': 'settings',
-  'bell': 'notifications',
-  'questionmark.circle': 'help-outline',
-  'rectangle.portrait.and.arrow.right': 'exit-to-app',
+  "slider.horizontal.3": "tune",
+  "xmark.circle.fill": "cancel",
+  "exclamationmark.triangle.fill": "warning",
+  "calendar.badge.exclamationmark": "event-busy",
+  calendar: "event",
+  "location.fill": "place",
+  location: "place",
+  "person.2.fill": "group",
+  "person.2": "group",
+  sparkles: "auto-awesome",
+  "person.circle.fill": "account-circle",
+  clock: "schedule",
+  "clock.fill": "schedule",
+  "info.circle": "info",
+  "plus.circle": "add-circle",
+  lightbulb: "lightbulb",
+  "lightbulb.fill": "lightbulb",
+  tag: "label",
+  "tag.fill": "label",
+  gear: "settings",
+  bell: "notifications",
+  "questionmark.circle": "help-outline",
+  "rectangle.portrait.and.arrow.right": "exit-to-app",
 
   // Event detail screen icons
-  'chevron.left': 'chevron-left',
-  'square.and.arrow.up': 'share',
-  'doc.text.fill': 'description',
-  'message.fill': 'message',
-  'xmark': 'close',
+  "chevron.left": "chevron-left",
+  "square.and.arrow.up": "share",
+  "doc.text.fill": "description",
+  "message.fill": "message",
+  xmark: "close",
 
   // Profile screen icons
-  'chart.bar.fill': 'bar-chart',
-  'pencil': 'edit',
-  'pencil.circle.fill': 'edit',
-  'person.fill': 'person',
-  'plus.circle.fill': 'add-circle',
-  'checkmark.circle.fill': 'check-circle',
-  'bell.fill': 'notifications',
-  'questionmark.circle.fill': 'help',
-  'arrow.clockwise': 'refresh',
+  "chart.bar.fill": "bar-chart",
+  pencil: "edit",
+  "pencil.circle.fill": "edit",
+  "person.fill": "person",
+  "plus.circle.fill": "add-circle",
+  "checkmark.circle.fill": "check-circle",
+  "bell.fill": "notifications",
+  "questionmark.circle.fill": "help",
+  "arrow.clockwise": "refresh",
+
+  // Settings screen icons
+  globe: "public",
+  "app.badge": "apps",
+  "info.circle.fill": "info",
+  "paintbrush.fill": "brush",
+  "trash.fill": "delete",
+  "lock.circle.fill": "lock",
+
+  // Profile & event icons
+  "calendar.badge.plus": "event-available",
+  "calendar.badge.checkmark": "event-available",
+
+  // Notification icons
+  checkmark: "check",
+  "checkmark.circle": "check-circle-outline",
+  "bell.slash": "notifications-off",
+  "person.fill.badge.plus": "person-add",
 } as IconMapping;
 
 /**
@@ -82,6 +103,13 @@ export function IconSymbol({
   style?: StyleProp<TextStyle>;
   weight?: SymbolWeight;
 }) {
-  const materialName = MAPPING[name] || 'help-outline';
-  return <MaterialIcons color={color as any} size={size} name={materialName} style={style} />;
+  const materialName = MAPPING[name] || "help-outline";
+  return (
+    <MaterialIcons
+      color={color as any}
+      size={size}
+      name={materialName}
+      style={style}
+    />
+  );
 }

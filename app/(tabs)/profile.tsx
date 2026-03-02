@@ -5,27 +5,30 @@ import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
-    getBaseUrl,
-    getUserAttendingEvents,
-    getUserCreatedEvents,
-    updateProfile,
-    uploadProfilePicture,
+  getBaseUrl,
+  getUserAttendingEvents,
+  getUserCreatedEvents,
+  getUserFollowers,
+  getUserFollowing,
+  getUserProfile,
+  updateProfile,
+  uploadProfilePicture,
 } from "@/lib/api";
 import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Switch,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
 } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
@@ -44,6 +47,8 @@ export default function ProfileScreen() {
   );
   const [isLoading, setIsLoading] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
   const [stats, setStats] = useState({
     eventsCreated: 0,
     eventsAttending: 0,
@@ -52,8 +57,10 @@ export default function ProfileScreen() {
   const [createdEvents, setCreatedEvents] = useState<any[]>([]);
   const [attendingEvents, setAttendingEvents] = useState<any[]>([]);
   const [activeModal, setActiveModal] = useState<
-    "created" | "attending" | null
+    "created" | "attending" | "followers" | "following" | null
   >(null);
+  const [listUsers, setListUsers] = useState<any[]>([]);
+  const [listLoading, setListLoading] = useState(false);
 
   useEffect(() => {
     setDisplayName(user?.displayName || user?.email?.split("@")[0] || "");
@@ -70,9 +77,12 @@ export default function ProfileScreen() {
   const loadStats = async () => {
     if (!token) return;
     try {
-      const [created, attending] = await Promise.all([
+      const [created, attending, profile] = await Promise.all([
         getUserCreatedEvents(token),
         getUserAttendingEvents(token),
+        user?.id
+          ? getUserProfile(user.id, token).catch(() => null)
+          : Promise.resolve(null),
       ]);
       setCreatedEvents(created.events || []);
       setAttendingEvents(attending.events || []);
@@ -81,9 +91,33 @@ export default function ProfileScreen() {
         eventsAttending: attending.events?.length || 0,
         loading: false,
       });
+      if (profile?.user) {
+        setFollowersCount(profile.user.followersCount || 0);
+        setFollowingCount(profile.user.followingCount || 0);
+      }
     } catch (error) {
       console.error("Error loading stats:", error);
       setStats({ eventsCreated: 0, eventsAttending: 0, loading: false });
+    }
+  };
+
+  const openFollowList = async (type: "followers" | "following") => {
+    if (!user?.id || !token) return;
+    setActiveModal(type);
+    setListLoading(true);
+    setListUsers([]);
+    try {
+      if (type === "followers") {
+        const res = await getUserFollowers(user.id, token);
+        setListUsers(res.followers);
+      } else {
+        const res = await getUserFollowing(user.id, token);
+        setListUsers(res.following);
+      }
+    } catch {
+      Alert.alert("Error", "Could not load list");
+    } finally {
+      setListLoading(false);
     }
   };
 
@@ -308,6 +342,53 @@ export default function ProfileScreen() {
               <ThemedText style={[styles.bio, { fontFamily: Fonts.body }]}>
                 {bio}
               </ThemedText>
+            </View>
+          )}
+
+          {/* Follow Stats Section */}
+          {!isEditing && (
+            <View
+              style={[styles.followStatsGroup, { borderColor: colors.border }]}
+            >
+              <Pressable
+                style={styles.followStatItem}
+                onPress={() => openFollowList("followers")}
+              >
+                <ThemedText
+                  style={[
+                    styles.followStatValue,
+                    { fontFamily: Fonts.displayRegular },
+                  ]}
+                >
+                  {followersCount}
+                </ThemedText>
+                <ThemedText
+                  style={[styles.followStatLabel, { color: colors.primary }]}
+                >
+                  Followers
+                </ThemedText>
+              </Pressable>
+              <View
+                style={[styles.statDivider, { backgroundColor: colors.border }]}
+              />
+              <Pressable
+                style={styles.followStatItem}
+                onPress={() => openFollowList("following")}
+              >
+                <ThemedText
+                  style={[
+                    styles.followStatValue,
+                    { fontFamily: Fonts.displayRegular },
+                  ]}
+                >
+                  {followingCount}
+                </ThemedText>
+                <ThemedText
+                  style={[styles.followStatLabel, { color: colors.primary }]}
+                >
+                  Following
+                </ThemedText>
+              </Pressable>
             </View>
           )}
         </Animated.View>
@@ -569,7 +650,7 @@ export default function ProfileScreen() {
 
       {/* Events Modal */}
       <Modal
-        visible={activeModal !== null}
+        visible={activeModal === "created" || activeModal === "attending"}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setActiveModal(null)}
@@ -699,14 +780,130 @@ export default function ProfileScreen() {
           </ScrollView>
         </View>
       </Modal>
+
+      {/* Follow List Modal */}
+      <Modal
+        visible={activeModal === "followers" || activeModal === "following"}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setActiveModal(null)}
+      >
+        <View
+          style={[
+            styles.modalContainer,
+            { backgroundColor: colors.background },
+          ]}
+        >
+          <View
+            style={[styles.modalHeader, { borderBottomColor: colors.border }]}
+          >
+            <ThemedText
+              style={[styles.modalTitle, { fontFamily: Fonts.display }]}
+            >
+              {activeModal === "followers" ? "Followers" : "Following"}
+            </ThemedText>
+            <Pressable
+              onPress={() => setActiveModal(null)}
+              style={styles.closeButton}
+            >
+              <IconSymbol
+                name="xmark.circle.fill"
+                size={28}
+                color={colors.icon}
+              />
+            </Pressable>
+          </View>
+
+          {listLoading ? (
+            <View style={styles.listLoading}>
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          ) : listUsers.length === 0 ? (
+            <View style={styles.emptyState}>
+              <IconSymbol name="person.2" size={48} color={colors.icon} />
+              <ThemedText
+                style={[
+                  styles.emptyText,
+                  { color: colors.icon, fontFamily: Fonts.body },
+                ]}
+              >
+                {activeModal === "followers"
+                  ? "No followers yet"
+                  : "Not following anyone"}
+              </ThemedText>
+            </View>
+          ) : (
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {listUsers.map((u: any, i: number) => {
+                const pic = u.profilePicture?.startsWith("/")
+                  ? `${getBaseUrl()}${u.profilePicture}`
+                  : u.profilePicture;
+                return (
+                  <Pressable
+                    key={u._id || i}
+                    style={[
+                      styles.userRow,
+                      { borderBottomColor: colors.border },
+                    ]}
+                    onPress={() => {
+                      setActiveModal(null);
+                      router.push(`/user-profile?userId=${u._id}`);
+                    }}
+                  >
+                    {pic ? (
+                      <Image source={{ uri: pic }} style={styles.rowAvatar} />
+                    ) : (
+                      <View
+                        style={[
+                          styles.rowAvatarPlaceholder,
+                          { backgroundColor: colors.primary + "20" },
+                        ]}
+                      >
+                        <ThemedText
+                          style={{
+                            color: colors.primary,
+                            fontWeight: "700",
+                            fontSize: 16,
+                          }}
+                        >
+                          {(u.displayName ||
+                            u.username ||
+                            "?")[0].toUpperCase()}
+                        </ThemedText>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <ThemedText
+                        style={[styles.rowName, { fontFamily: Fonts.bodyBold }]}
+                      >
+                        {u.displayName || u.username}
+                      </ThemedText>
+                      {u.username && (
+                        <ThemedText
+                          style={[styles.rowUsername, { color: colors.icon }]}
+                        >
+                          @{u.username}
+                        </ThemedText>
+                      )}
+                    </View>
+                    <IconSymbol
+                      name="chevron.right"
+                      size={18}
+                      color={colors.icon}
+                    />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -715,14 +912,8 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     borderBottomWidth: 1,
   },
-  headerTitle: {
-    fontSize: 28,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    opacity: 0.6,
-    marginTop: 4,
-  },
+  headerTitle: { fontSize: 28 },
+  headerSubtitle: { fontSize: 14, opacity: 0.6, marginTop: 4 },
   editIconButton: {
     width: 44,
     height: 44,
@@ -730,23 +921,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-    gap: 16,
-    paddingBottom: 40,
-  },
-  profileCard: {
-    borderRadius: 16,
-    padding: 24,
-    gap: 20,
-  },
-  avatarSection: {
-    alignItems: "center",
-    gap: 16,
-  },
+  scrollView: { flex: 1 },
+  scrollContent: { padding: 20, gap: 16, paddingBottom: 40 },
+  profileCard: { borderRadius: 16, padding: 24, gap: 20 },
+  avatarSection: { alignItems: "center", gap: 16 },
   avatarContainer: {
     width: 100,
     height: 100,
@@ -754,10 +932,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     overflow: "hidden",
   },
-  avatarImage: {
-    width: "100%",
-    height: "100%",
-  },
+  avatarImage: { width: "100%", height: "100%" },
   avatarPlaceholder: {
     width: "100%",
     height: "100%",
@@ -774,51 +949,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 50,
   },
-  profileInfo: {
-    alignItems: "center",
-    gap: 4,
-  },
-  displayName: {
-    fontSize: 24,
-    fontWeight: "600",
-  },
-  username: {
-    fontSize: 14,
-    opacity: 0.7,
-  },
-  email: {
-    fontSize: 13,
-    opacity: 0.5,
-  },
-  bioSection: {
-    paddingTop: 8,
-  },
-  bio: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: "center",
-    opacity: 0.8,
-  },
-  editCard: {
-    borderRadius: 16,
-    padding: 20,
-    gap: 20,
-    borderWidth: 1,
-  },
-  editHeader: {
+  profileInfo: { alignItems: "center", gap: 4 },
+  displayName: { fontSize: 24, fontWeight: "600" },
+  username: { fontSize: 14, opacity: 0.7 },
+  email: { fontSize: 13, opacity: 0.5 },
+  bioSection: { paddingTop: 8 },
+  bio: { fontSize: 14, lineHeight: 20, textAlign: "center", opacity: 0.8 },
+  followStatsGroup: {
     flexDirection: "row",
+    justifyContent: "space-evenly",
     alignItems: "center",
-    gap: 12,
+    paddingVertical: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 8,
   },
-  editTitle: {
-    fontSize: 20,
-  },
-  inputGroup: {
-    gap: 8,
-  },
-  inputLabel: {
-    fontSize: 14,
-  },
+  followStatItem: { alignItems: "center", flex: 1 },
+  statDivider: { width: StyleSheet.hairlineWidth, height: 32 },
+  followStatValue: { fontSize: 20, fontWeight: "700" },
+  followStatLabel: { fontSize: 12, marginTop: 4, fontWeight: "600" },
+  editCard: { borderRadius: 16, padding: 20, gap: 20, borderWidth: 1 },
+  editHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  editTitle: { fontSize: 20 },
+  inputGroup: { gap: 8 },
+  inputLabel: { fontSize: 14 },
   input: {
     borderWidth: 1.5,
     borderRadius: 12,
@@ -827,60 +981,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     minHeight: 48,
   },
-  textArea: {
-    minHeight: 100,
-    textAlignVertical: "top",
-    paddingTop: 12,
-  },
+  textArea: { minHeight: 100, textAlignVertical: "top", paddingTop: 12 },
   toggleContainer: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingVertical: 8,
   },
-  toggleLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
-  toggleLabel: {
-    fontSize: 14,
-  },
-  toggleSubtext: {
-    fontSize: 12,
-    opacity: 0.6,
-    marginTop: 2,
-  },
-  editActions: {
-    flexDirection: "row",
-    gap: 12,
-    marginTop: 8,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  statsCard: {
-    borderRadius: 16,
-    padding: 20,
-    gap: 16,
-  },
-  statsHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  statsTitle: {
-    fontSize: 18,
-  },
-  statsLoading: {
-    paddingVertical: 20,
-    alignItems: "center",
-  },
-  statsGrid: {
-    flexDirection: "row",
-    gap: 12,
-  },
+  toggleLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  toggleLabel: { fontSize: 14 },
+  toggleSubtext: { fontSize: 12, opacity: 0.6, marginTop: 2 },
+  editActions: { flexDirection: "row", gap: 12, marginTop: 8 },
+  actionButton: { flex: 1 },
+  statsCard: { borderRadius: 16, padding: 20, gap: 16 },
+  statsHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
+  statsTitle: { fontSize: 18 },
+  statsLoading: { paddingVertical: 20, alignItems: "center" },
+  statsGrid: { flexDirection: "row", gap: 12 },
   statItem: {
     flex: 1,
     borderRadius: 12,
@@ -888,30 +1005,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  statValue: {
-    fontSize: 28,
-    fontWeight: "bold",
-  },
-  statLabel: {
-    fontSize: 12,
-    opacity: 0.7,
-    textAlign: "center",
-  },
-  settingsSection: {
-    marginTop: 8,
-  },
-  settingsButton: {
-    borderWidth: 1.5,
-  },
-  signOutSection: {
-    marginTop: 8,
-  },
-  signOutButton: {
-    borderWidth: 1.5,
-  },
-  modalContainer: {
-    flex: 1,
-  },
+  statValue: { fontSize: 28, fontWeight: "bold" },
+  statLabel: { fontSize: 12, opacity: 0.7, textAlign: "center" },
+  settingsSection: { marginTop: 8 },
+  settingsButton: { borderWidth: 1.5 },
+  signOutSection: { marginTop: 8 },
+  signOutButton: { borderWidth: 1.5 },
+  modalContainer: { flex: 1 },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -921,16 +1021,9 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  modalTitle: {
-    fontSize: 24,
-  },
-  closeButton: {
-    padding: 4,
-  },
-  modalContent: {
-    flex: 1,
-    padding: 20,
-  },
+  modalTitle: { fontSize: 24 },
+  closeButton: { padding: 4 },
+  modalContent: { flex: 1, padding: 20 },
   emptyState: {
     flex: 1,
     justifyContent: "center",
@@ -938,9 +1031,7 @@ const styles = StyleSheet.create({
     paddingVertical: 60,
     gap: 16,
   },
-  emptyText: {
-    fontSize: 16,
-  },
+  emptyText: { fontSize: 16 },
   eventCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -949,17 +1040,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 12,
   },
-  eventInfo: {
-    flex: 1,
-    gap: 4,
+  eventInfo: { flex: 1, gap: 4 },
+  eventName: { fontSize: 16 },
+  eventDate: { fontSize: 14 },
+  eventLocation: { fontSize: 12 },
+  // follow list modal
+  listLoading: { flex: 1, justifyContent: "center", alignItems: "center" },
+  userRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    gap: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  eventName: {
-    fontSize: 16,
+  rowAvatar: { width: 48, height: 48, borderRadius: 24 },
+  rowAvatarPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  eventDate: {
-    fontSize: 14,
-  },
-  eventLocation: {
-    fontSize: 12,
-  },
+  rowName: { fontSize: 15 },
+  rowUsername: { fontSize: 13, marginTop: 2 },
 });

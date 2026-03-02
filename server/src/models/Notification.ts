@@ -4,7 +4,12 @@ export interface INotification extends Document {
   recipient: mongoose.Types.ObjectId;
   sender?: mongoose.Types.ObjectId;
   event?: mongoose.Types.ObjectId;
-  type: "NEW_NEARBY_EVENT" | "EVENT_JOINED" | "NEW_CHAT_MESSAGE";
+  type:
+    | "NEW_NEARBY_EVENT"
+    | "EVENT_JOINED"
+    | "NEW_CHAT_MESSAGE"
+    | "FOLLOW_REQUEST"
+    | "FOLLOW_ACCEPTED";
   title: string;
   message: string;
   read: boolean;
@@ -18,7 +23,13 @@ const NotificationSchema: Schema = new Schema(
     event: { type: Schema.Types.ObjectId, ref: "Event" },
     type: {
       type: String,
-      enum: ["NEW_NEARBY_EVENT", "EVENT_JOINED", "NEW_CHAT_MESSAGE"],
+      enum: [
+        "NEW_NEARBY_EVENT",
+        "EVENT_JOINED",
+        "NEW_CHAT_MESSAGE",
+        "FOLLOW_REQUEST",
+        "FOLLOW_ACCEPTED",
+      ],
       required: true,
     },
     title: { type: String, required: true },

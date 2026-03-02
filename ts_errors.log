@@ -1,0 +1,2 @@
+app/settings.tsx(112,53): error TS2322: Type 'string' is not assignable to type 'SFSymbols6_0'.
+hooks/use-event-chat.ts(69,5): error TS2322: Type 'number' is not assignable to type 'Timeout'.

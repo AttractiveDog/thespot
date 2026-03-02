@@ -12,6 +12,7 @@ import chatRoutes from "./routes/chat.js";
 import eventRoutes from "./routes/events.js";
 import notificationRoutes from "./routes/notifications.js";
 import uploadRoutes from "./routes/upload.js";
+import userRoutes from "./routes/users.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +45,7 @@ app.use("/events", chatRoutes); // Chat routes are nested under /events/:eventId
 app.use("/events", eventRoutes);
 app.use("/upload", uploadRoutes);
 app.use("/notifications", notificationRoutes);
+app.use("/users", userRoutes);
 
 export async function init() {
   await connectToDatabase(env.mongoUri);
