@@ -62,6 +62,7 @@ export default function HomeScreen() {
   // Notification alert floater
   const [newNotifCount, setNewNotifCount] = useState(0);
   const [showNotifAlert, setShowNotifAlert] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const prevUnreadRef = useRef<number | null>(null);
   const alertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -76,6 +77,7 @@ export default function HomeScreen() {
     try {
       const res = await getNotifications(token);
       const unreadCount = res.notifications.filter((n) => !n.read).length;
+      setHasUnreadNotifications(unreadCount > 0);
       if (
         prevUnreadRef.current !== null &&
         unreadCount > prevUnreadRef.current
@@ -187,11 +189,12 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      pollNotifications();
       if (location) {
         setLoading(true);
         fetchEvents();
       }
-    }, [radius, selectedTags, location]),
+    }, [radius, selectedTags, location, pollNotifications]),
   );
 
   const onRefresh = useCallback(async () => {
@@ -301,6 +304,11 @@ export default function HomeScreen() {
             onPress={() => router.push("/notifications")}
           >
             <IconSymbol name="bell.fill" size={24} color={colors.text} />
+            {hasUnreadNotifications && (
+              <View
+                style={[styles.badge, { borderColor: colors.background }]}
+              />
+            )}
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.iconButton, { backgroundColor: colors.background }]}
@@ -833,6 +841,16 @@ const styles = StyleSheet.create({
   iconButton: {
     padding: 10,
     borderRadius: 12,
+  },
+  badge: {
+    position: "absolute",
+    top: 8,
+    right: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#E0222A",
+    borderWidth: 2,
   },
   filterButton: {
     padding: 10,
