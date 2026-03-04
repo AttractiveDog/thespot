@@ -10,6 +10,7 @@ import { assertEnv, env } from "./config/env.js";
 import authRoutes from "./routes/auth.js";
 import chatRoutes from "./routes/chat.js";
 import eventRoutes from "./routes/events.js";
+import messageRoutes from "./routes/messages.js";
 import notificationRoutes from "./routes/notifications.js";
 import storyRoutes from "./routes/stories.js";
 import uploadRoutes from "./routes/upload.js";
@@ -48,6 +49,7 @@ app.use("/upload", uploadRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/users", userRoutes);
 app.use("/stories", storyRoutes);
+app.use("/messages", messageRoutes);
 
 export async function init() {
   await connectToDatabase(env.mongoUri);

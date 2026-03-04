@@ -73,6 +73,7 @@ export default function HomeScreen() {
   // Swipe-right on the home screen opens the camera (like Instagram)
   const panGesture = Gesture.Pan()
     .activeOffsetX([SWIPE_THRESHOLD, 9999]) // only trigger on rightward swipes
+    .failOffsetY([-5, 5]) // fail immediately on vertical scroll so ScrollView can take over
     .onEnd((e) => {
       if (e.translationX > SWIPE_THRESHOLD) {
         runOnJS(setCameraOpen)(true);

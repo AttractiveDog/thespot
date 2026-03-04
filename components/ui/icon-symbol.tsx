@@ -100,7 +100,22 @@ const MAPPING = {
   "photo.fill": "photo",
   "arrow.triangle.2.circlepath.camera": "flip-camera-ios",
   "camera.rotate.fill": "flip-camera-ios",
-} as IconMapping;
+
+  // DM screen icons
+  phone: "phone",
+  video: "videocam",
+  mic: "mic",
+  "face.smiling": "sentiment-satisfied",
+  plus: "add",
+  photo: "photo",
+
+  // Context menu icons
+  "arrowshape.turn.up.left": "reply",
+  "arrowshape.turn.up.right": "forward",
+  "doc.on.doc": "content-copy",
+  "character.book.closed": "translate",
+  "exclamationmark.bubble": "report",
+} as unknown as IconMapping;
 
 /**
  * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.

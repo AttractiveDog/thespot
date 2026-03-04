@@ -695,3 +695,112 @@ export async function getStoryFeed(
   }
   return response;
 }
+
+export async function getUserStories(
+  userId: string,
+  token: string,
+): Promise<{ storyGroup: StoryGroup | null }> {
+  const response = await apiRequest(`/stories/user/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.storyGroup) {
+    response.storyGroup = {
+      ...response.storyGroup,
+      user: {
+        ...response.storyGroup.user,
+        profilePicture: response.storyGroup.user.profilePicture?.startsWith("/")
+          ? `${getBaseUrl()}${response.storyGroup.user.profilePicture}`
+          : response.storyGroup.user.profilePicture,
+      },
+      stories: response.storyGroup.stories.map((s: any) => ({
+        ...s,
+        mediaUrl: s.mediaUrl.startsWith("/")
+          ? `${getBaseUrl()}${s.mediaUrl}`
+          : s.mediaUrl,
+      })),
+    };
+  }
+  return response;
+}
+
+// Direct Messages API
+export interface DirectMessage {
+  _id: string;
+  sender: {
+    _id: string;
+    username: string;
+    displayName: string;
+    profilePicture?: string;
+  };
+  receiver: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface Conversation {
+  user: {
+    _id: string;
+    username: string;
+    displayName: string;
+    profilePicture?: string;
+  };
+  lastMessage: string;
+  lastMessageAt: string;
+  unreadCount: number;
+}
+
+export async function getDMConversations(
+  token: string,
+): Promise<{ conversations: Conversation[] }> {
+  const response = await apiRequest(`/messages/conversations`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (response.conversations) {
+    response.conversations = response.conversations.map((conv: any) => ({
+      ...conv,
+      user: {
+        ...conv.user,
+        profilePicture: conv.user.profilePicture?.startsWith("/")
+          ? `${getBaseUrl()}${conv.user.profilePicture}`
+          : conv.user.profilePicture,
+      },
+    }));
+  }
+  return response;
+}
+
+export async function getDMsWithUser(
+  userId: string,
+  token: string,
+): Promise<{ messages: DirectMessage[] }> {
+  const response = await apiRequest(`/messages/${userId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (response.messages) {
+    response.messages = response.messages.map((msg: any) => ({
+      ...msg,
+      sender: {
+        ...msg.sender,
+        profilePicture: msg.sender.profilePicture?.startsWith("/")
+          ? `${getBaseUrl()}${msg.sender.profilePicture}`
+          : msg.sender.profilePicture,
+      },
+    }));
+  }
+  return response;
+}
+
+export async function sendDM(
+  userId: string,
+  message: string,
+  token: string,
+): Promise<{ message: DirectMessage }> {
+  return apiRequest(`/messages/${userId}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ message }),
+  });
+}

@@ -5,6 +5,62 @@ import { User } from "../models/User.js";
 
 const router = express.Router();
 
+// GET /stories/user/:userId — fetch a specific user's story group
+// Private accounts: only accessible by the owner or their followers
+router.get(
+  "/user/:userId",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<any> => {
+    try {
+      const { userId } = req.params;
+      const requesterId = req.userId;
+
+      const targetUser = await User.findById(userId);
+      if (!targetUser) return res.status(404).json({ error: "User not found" });
+
+      // Privacy check
+      const isOwner = userId === requesterId;
+      if (!isOwner && targetUser.isPrivate) {
+        const isFollower = (targetUser.followers || []).some(
+          (f: any) => f.toString() === requesterId,
+        );
+        if (!isFollower) {
+          return res
+            .status(403)
+            .json({
+              error: "This account is private. Follow to see their story.",
+            });
+        }
+      }
+
+      const stories = await Story.find({ user: userId }).sort({ createdAt: 1 });
+
+      if (!stories.length) {
+        return res.json({ storyGroup: null });
+      }
+
+      const storyGroup = {
+        user: {
+          _id: targetUser._id,
+          username: targetUser.username,
+          displayName: targetUser.displayName,
+          profilePicture: targetUser.profilePicture,
+        },
+        stories: stories.map((s: any) => ({
+          _id: s._id,
+          mediaUrl: s.mediaUrl,
+          createdAt: s.createdAt,
+        })),
+      };
+
+      res.json({ storyGroup });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Failed to fetch user stories" });
+    }
+  },
+);
+
 router.get(
   "/feed",
   requireAuth,

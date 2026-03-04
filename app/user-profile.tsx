@@ -3,6 +3,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStory } from "@/contexts/StoryContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
     cancelFollowRequest,
@@ -95,6 +96,7 @@ export default function UserProfileScreen() {
   const [followersCount, setFollowersCount] = useState(0);
   const [followingCount, setFollowingCount] = useState(0);
   const [updating, setUpdating] = useState(false);
+  const { openStory } = useStory();
 
   // Created events
   const [createdEvents, setCreatedEvents] = useState<any[]>([]);
@@ -297,7 +299,11 @@ export default function UserProfileScreen() {
         >
           {/* Avatar + Info row — horizontal like own profile */}
           <View style={styles.avatarRow}>
-            <View style={[styles.avatarWrap, { borderColor: colors.primary }]}>
+            <TouchableOpacity
+              style={[styles.avatarWrap, { borderColor: colors.primary }]}
+              onPress={() => openStory(profileUser._id)}
+              activeOpacity={0.8}
+            >
               {profileUser.profilePicture ? (
                 <Image
                   source={{ uri: profileUser.profilePicture }}
@@ -317,7 +323,7 @@ export default function UserProfileScreen() {
                   />
                 </View>
               )}
-            </View>
+            </TouchableOpacity>
 
             <View style={styles.profileInfo}>
               <ThemedText
@@ -412,38 +418,55 @@ export default function UserProfileScreen() {
           </View>
 
           {/* Follow button */}
-          <ModernButton
-            title={
-              updating
-                ? "Updating..."
-                : isFollowing
-                  ? "Unfollow"
+          {isFollowing ? (
+            <View style={styles.followRow}>
+              <ModernButton
+                title={updating ? "..." : "Unfollow"}
+                onPress={handleFollowToggle}
+                variant="secondary"
+                size="large"
+                disabled={updating}
+                style={{ flex: 1, borderColor: colors.border, borderWidth: 1 }}
+              />
+              <TouchableOpacity
+                style={[styles.messageBtn, { backgroundColor: colors.primary }]}
+                onPress={() =>
+                  router.push({
+                    pathname: "/dm/[id]",
+                    params: { id: profileUser._id },
+                  })
+                }
+              >
+                <IconSymbol name="message.fill" size={18} color="#fff" />
+                <ThemedText style={styles.messageBtnText}>Message</ThemedText>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <ModernButton
+              title={
+                updating
+                  ? "Updating..."
                   : followRequestPending
                     ? "Requested"
                     : "Follow"
-            }
-            onPress={handleFollowToggle}
-            variant={
-              isFollowing
-                ? "secondary"
-                : followRequestPending
-                  ? "secondary"
-                  : "primary"
-            }
-            size="large"
-            disabled={updating}
-            leftIcon={
-              followRequestPending ? (
-                <IconSymbol name="clock" size={16} color={colors.icon} />
-              ) : undefined
-            }
-            style={{
-              width: "100%",
-              ...(isFollowing || followRequestPending
-                ? { borderColor: colors.border, borderWidth: 1 }
-                : {}),
-            }}
-          />
+              }
+              onPress={handleFollowToggle}
+              variant={followRequestPending ? "secondary" : "primary"}
+              size="large"
+              disabled={updating}
+              leftIcon={
+                followRequestPending ? (
+                  <IconSymbol name="clock" size={16} color={colors.icon} />
+                ) : undefined
+              }
+              style={{
+                width: "100%",
+                ...(followRequestPending
+                  ? { borderColor: colors.border, borderWidth: 1 }
+                  : {}),
+              }}
+            />
+          )}
           {followRequestPending && (
             <ThemedText
               style={[styles.requestHint, { color: colors.tabIconDefault }]}
@@ -788,6 +811,26 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 4,
     opacity: 0.7,
+  },
+
+  followRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+  },
+  messageBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 46,
+    borderRadius: 12,
+  },
+  messageBtnText: {
+    color: "#fff",
+    fontSize: 15,
+    fontWeight: "600",
   },
 
   /* Events section */

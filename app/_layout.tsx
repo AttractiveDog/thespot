@@ -19,6 +19,7 @@ import "react-native-reanimated";
 import { Colors } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SocketProvider } from "@/contexts/SocketContext";
+import { StoryProvider } from "@/contexts/StoryContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 
@@ -95,8 +96,10 @@ function ThemedApp() {
     >
       <AuthProvider>
         <SocketProvider>
-          <RootNavigator />
-          <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+          <StoryProvider>
+            <RootNavigator />
+            <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+          </StoryProvider>
         </SocketProvider>
       </AuthProvider>
     </NavigationThemeProvider>
