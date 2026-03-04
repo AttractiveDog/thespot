@@ -11,6 +11,7 @@ import authRoutes from "./routes/auth.js";
 import chatRoutes from "./routes/chat.js";
 import eventRoutes from "./routes/events.js";
 import notificationRoutes from "./routes/notifications.js";
+import storyRoutes from "./routes/stories.js";
 import uploadRoutes from "./routes/upload.js";
 import userRoutes from "./routes/users.js";
 
@@ -46,6 +47,7 @@ app.use("/events", eventRoutes);
 app.use("/upload", uploadRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/users", userRoutes);
+app.use("/stories", storyRoutes);
 
 export async function init() {
   await connectToDatabase(env.mongoUri);

@@ -597,3 +597,91 @@ export async function getUserFollowing(
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+
+// Stories API
+export interface Story {
+  _id: string;
+  mediaUrl: string;
+  createdAt: string;
+}
+
+export interface StoryGroup {
+  user: {
+    _id: string;
+    username: string;
+    displayName: string;
+    profilePicture?: string;
+  };
+  stories: Story[];
+}
+
+export async function uploadStoryImage(
+  imageUri: string,
+  token: string,
+): Promise<{ url: string }> {
+  const base = getBaseUrl();
+  const url = `${base}/upload/story-image`;
+
+  const formData = new FormData();
+  const filename = imageUri.split("/").pop() || "story.jpg";
+  const file = {
+    uri: imageUri,
+    name: filename,
+    type: "image/jpeg",
+  } as any;
+
+  formData.append("image", file);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ error: "Upload failed" }));
+    throw new Error(error.error || "Failed to upload image");
+  }
+
+  return res.json();
+}
+
+export async function createStory(
+  mediaUrl: string,
+  token: string,
+): Promise<{ story: Story }> {
+  return apiRequest(`/stories`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ mediaUrl }),
+  });
+}
+
+export async function getStoryFeed(
+  token: string,
+): Promise<{ feed: StoryGroup[] }> {
+  const response = await apiRequest(`/stories/feed`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (response.feed) {
+    response.feed = response.feed.map((group: any) => ({
+      ...group,
+      user: {
+        ...group.user,
+        profilePicture: group.user.profilePicture?.startsWith("/")
+          ? `${getBaseUrl()}${group.user.profilePicture}`
+          : group.user.profilePicture,
+      },
+      stories: group.stories.map((s: any) => ({
+        ...s,
+        mediaUrl: s.mediaUrl.startsWith("/")
+          ? `${getBaseUrl()}${s.mediaUrl}`
+          : s.mediaUrl,
+      })),
+    }));
+  }
+  return response;
+}

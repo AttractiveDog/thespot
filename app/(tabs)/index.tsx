@@ -1,11 +1,19 @@
 import { CameraScreen } from "@/components/camera-screen";
+import { StoryEditScreen } from "@/components/story-edit-screen";
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
-import { Event, getBaseUrl, getEvents, getNotifications } from "@/lib/api";
+import {
+    Event,
+    getBaseUrl,
+    getEvents,
+    getNotifications,
+    getStoryFeed,
+    StoryGroup,
+} from "@/lib/api";
 import * as Location from "expo-location";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,9 +34,9 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
     FadeIn,
+    runOnJS,
     SlideInUp,
     SlideOutUp,
-    runOnJS,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -46,6 +54,8 @@ export default function HomeScreen() {
 
   // ── Camera state ──────────────────────────────────────────────────────────
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [storyDraft, setStoryDraft] = useState<string | null>(null);
+  const [storyFeed, setStoryFeed] = useState<StoryGroup[]>([]);
 
   // Hide tab bar when camera is open
   useEffect(() => {
@@ -203,6 +213,16 @@ export default function HomeScreen() {
     }
   };
 
+  const fetchStories = async () => {
+    if (!token) return;
+    try {
+      const res = await getStoryFeed(token);
+      setStoryFeed(res.feed);
+    } catch (err: any) {
+      console.log("Failed to fetch stories:", err);
+    }
+  };
+
   // Initial load
   useEffect(() => {
     (async () => {
@@ -210,6 +230,7 @@ export default function HomeScreen() {
       if (coords) {
         await fetchEvents(coords);
       }
+      fetchStories();
     })();
   }, []);
 
@@ -220,6 +241,7 @@ export default function HomeScreen() {
         setLoading(true);
         fetchEvents();
       }
+      fetchStories();
     }, [radius, selectedTags, location, pollNotifications]),
   );
 
@@ -229,6 +251,7 @@ export default function HomeScreen() {
     if (coords) {
       await fetchEvents(coords);
     }
+    fetchStories();
   }, [radius, selectedTags]);
 
   const toggleTag = (tag: string) => {
@@ -287,11 +310,23 @@ export default function HomeScreen() {
           <CameraScreen
             onClose={() => setCameraOpen(false)}
             onPhoto={(uri) => {
-              // Photo taken — close camera (extend here to navigate/share)
               setCameraOpen(false);
+              setStoryDraft(uri);
             }}
           />
         </View>
+      )}
+
+      {/* ── Story Edit Layer ── */}
+      {storyDraft && (
+        <StoryEditScreen
+          uri={storyDraft}
+          onCancel={() => setStoryDraft(null)}
+          onUploadSuccess={() => {
+            setStoryDraft(null);
+            fetchStories();
+          }}
+        />
       )}
 
       {/* ── Home screen with swipe-right gesture ── */}
@@ -436,6 +471,46 @@ export default function HomeScreen() {
               />
             }
           >
+            {/* Story Feed */}
+            {storyFeed.length > 0 && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={[
+                  styles.storyFeedContainer,
+                  { borderBottomColor: colors.border },
+                ]}
+                contentContainerStyle={styles.storyFeedContent}
+              >
+                {storyFeed.map((group) => (
+                  <TouchableOpacity
+                    key={group.user._id}
+                    style={styles.storyCircleContainer}
+                  >
+                    <View
+                      style={[
+                        styles.storyCircleRing,
+                        { borderColor: colors.primary },
+                      ]}
+                    >
+                      <Image
+                        source={{
+                          uri:
+                            group.user.profilePicture ||
+                            "https://ui-avatars.com/api/?name=" +
+                              group.user.username,
+                        }}
+                        style={styles.storyAvatar}
+                      />
+                    </View>
+                    <ThemedText style={styles.storyUsername} numberOfLines={1}>
+                      {group.user.username}
+                    </ThemedText>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+
             {loading ? (
               <View style={styles.centerContainer}>
                 <ActivityIndicator size="large" color={colors.primary} />
@@ -871,6 +946,37 @@ function EventCard({
 }
 
 const styles = StyleSheet.create({
+  storyFeedContainer: {
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  storyFeedContent: {
+    paddingHorizontal: 16,
+    gap: 16,
+  },
+  storyCircleContainer: {
+    alignItems: "center",
+    width: 68,
+    gap: 4,
+  },
+  storyCircleRing: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  storyAvatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: "#ccc",
+  },
+  storyUsername: {
+    fontSize: 11,
+    textAlign: "center",
+  },
   container: {
     flex: 1,
   },
