@@ -29,9 +29,16 @@ import {
     ScrollView,
     StyleSheet,
     TextInput,
-    View,
+    View
 } from "react-native";
-import Animated, { FadeInDown, ZoomIn } from "react-native-reanimated";
+import Animated, {
+    FadeInDown,
+    useAnimatedStyle,
+    useSharedValue,
+    withSpring,
+    ZoomIn,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width, height } = Dimensions.get("window");
 
@@ -53,6 +60,14 @@ export default function EventDetailScreen() {
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [joining, setJoining] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [isChatInputFocused, setIsChatInputFocused] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  // Send button animation
+  const sendScale = useSharedValue(1);
+  const sendAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: sendScale.value }],
+  }));
 
   // Real-time chat
   const {
@@ -790,7 +805,10 @@ export default function EventDetailScreen() {
           ]}
         >
           <View
-            style={[styles.modalHeader, { borderBottomColor: colors.border }]}
+            style={[
+              styles.modalHeader,
+              { borderBottomColor: colors.border, paddingTop: 20 },
+            ]}
           >
             <View style={styles.chatHeaderLeft}>
               <ThemedText
@@ -996,7 +1014,10 @@ export default function EventDetailScreen() {
               styles.chatInputContainer,
               {
                 backgroundColor: colors.background,
-                borderTopColor: colors.border,
+                borderTopColor: isChatInputFocused
+                  ? colors.primary
+                  : colors.border,
+                borderTopWidth: isChatInputFocused ? 2 : 1,
               },
             ]}
           >
@@ -1007,35 +1028,61 @@ export default function EventDetailScreen() {
                   color: colors.text,
                   backgroundColor: colors.card,
                   fontFamily: Fonts.body,
+                  borderWidth: 2,
+                  borderColor: isChatInputFocused
+                    ? colors.primary
+                    : colors.border,
                 },
               ]}
-              placeholder="Add a comment..."
+              placeholder="Say something..."
               placeholderTextColor={colors.icon}
               value={newMessage}
               onChangeText={setNewMessage}
               onSubmitEditing={handleSendMessage}
+              onFocus={() => setIsChatInputFocused(true)}
+              onBlur={() => setIsChatInputFocused(false)}
               returnKeyType="send"
               multiline
               maxLength={500}
             />
-            <Pressable
-              style={[
-                styles.sendButton,
-                {
-                  backgroundColor: newMessage.trim()
-                    ? colors.primary
-                    : colors.card,
-                },
-              ]}
-              onPress={handleSendMessage}
-              disabled={!newMessage.trim()}
-            >
-              <IconSymbol
-                name="arrow.up"
-                size={20}
-                color={newMessage.trim() ? colors.background : colors.icon}
-              />
-            </Pressable>
+            <Animated.View style={sendAnimStyle}>
+              <Pressable
+                style={[
+                  styles.sendButton,
+                  {
+                    backgroundColor: newMessage.trim()
+                      ? colors.primary
+                      : colors.card,
+                    shadowColor: newMessage.trim()
+                      ? colors.primary
+                      : "transparent",
+                    shadowOpacity: newMessage.trim() ? 0.55 : 0,
+                    shadowRadius: 10,
+                    shadowOffset: { width: 0, height: 2 },
+                    elevation: newMessage.trim() ? 8 : 0,
+                  },
+                ]}
+                onPress={() => {
+                  sendScale.value = withSpring(0.82, { damping: 8 }, () => {
+                    sendScale.value = withSpring(1, { damping: 6 });
+                  });
+                  handleSendMessage();
+                }}
+                onPressIn={() => {
+                  sendScale.value = withSpring(0.88);
+                }}
+                onPressOut={() => {
+                  sendScale.value = withSpring(1);
+                }}
+                disabled={!newMessage.trim()}
+              >
+                <IconSymbol
+                  name="arrow.up"
+                  size={20}
+                  color={newMessage.trim() ? colors.background : colors.icon}
+                />
+              </Pressable>
+            </Animated.View>
           </View>
         </View>
       </Modal>
@@ -1331,7 +1378,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingTop: 60,
+    paddingTop: 60, // fallback; overridden inline with insets
     paddingBottom: 16,
     borderBottomWidth: 1,
   },

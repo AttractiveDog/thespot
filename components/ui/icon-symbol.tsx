@@ -86,6 +86,11 @@ const MAPPING = {
   "checkmark.circle": "check-circle-outline",
   "bell.slash": "notifications-off",
   "person.fill.badge.plus": "person-add",
+
+  // Chat / send
+  "arrow.up": "arrow-upward",
+  link: "link",
+  "arrow.up.forward": "open-in-new",
 } as IconMapping;
 
 /**
