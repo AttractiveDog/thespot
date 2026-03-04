@@ -1,8 +1,14 @@
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import * as ImagePicker from "expo-image-picker";
-import React, { useCallback, useEffect, useState } from "react";
 import {
-    Dimensions,
+    CameraType,
+    CameraView,
+    FlashMode,
+    useCameraPermissions,
+} from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
+import React, { useRef, useState } from "react";
+import {
+    ActivityIndicator,
     Image,
     Pressable,
     StatusBar,
@@ -10,81 +16,44 @@ import {
     Text,
     TouchableOpacity,
     Vibration,
-    View
+    View,
 } from "react-native";
 import Animated, {
     FadeIn,
     useAnimatedStyle,
     useSharedValue,
     withSpring,
-    withTiming
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
-
-// Flash modes cycle
-const FLASH_MODES = ["off", "on", "auto"] as const;
-type FlashMode = (typeof FLASH_MODES)[number];
-
 interface CameraScreenProps {
-  /** Called when the user taps the close (×) button */
   onClose: () => void;
-  /** Called when a photo has been taken / selected */
   onPhoto?: (uri: string) => void;
 }
 
+const FLASH_MODES: FlashMode[] = ["off", "on", "auto"];
+
 export function CameraScreen({ onClose, onPhoto }: CameraScreenProps) {
   const insets = useSafeAreaInsets();
+  const [permission, requestPermission] = useCameraPermissions();
 
-  // ── States ─────────────────────────────────────────────────────────────────
-  const [facing, setFacing] = useState<"front" | "back">("back");
+  const [facing, setFacing] = useState<CameraType>("back");
   const [flash, setFlash] = useState<FlashMode>("off");
   const [lastPhoto, setLastPhoto] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState<
-    boolean | null
-  >(null);
 
-  // ── Animations ──────────────────────────────────────────────────────────────
+  const cameraRef = useRef<CameraView>(null);
+
+  // Shutter animation
   const shutterScale = useSharedValue(1);
   const shutterRingScale = useSharedValue(1);
-  const flashOverlay = useSharedValue(0);
-  const flipRotate = useSharedValue(0);
 
   const shutterStyle = useAnimatedStyle(() => ({
     transform: [{ scale: shutterScale.value }],
   }));
-
   const shutterRingStyle = useAnimatedStyle(() => ({
     transform: [{ scale: shutterRingScale.value }],
   }));
-
-  const flashOverlayStyle = useAnimatedStyle(() => ({
-    opacity: flashOverlay.value,
-  }));
-
-  const flipStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${flipRotate.value}deg` }],
-  }));
-
-  // ── Permissions ─────────────────────────────────────────────────────────────
-  useEffect(() => {
-    (async () => {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      setHasCameraPermission(status === "granted");
-    })();
-  }, []);
-
-  // ── Helpers ─────────────────────────────────────────────────────────────────
-  const flashIcon = ():
-    | "bolt.fill"
-    | "bolt.slash.fill"
-    | "bolt.badge.automatic.fill" => {
-    if (flash === "on") return "bolt.fill";
-    if (flash === "auto") return "bolt.badge.automatic.fill";
-    return "bolt.slash.fill";
-  };
 
   const cycleFlash = () => {
     setFlash((prev) => {
@@ -93,11 +62,16 @@ export function CameraScreen({ onClose, onPhoto }: CameraScreenProps) {
     });
   };
 
+  const flashIconName = ():
+    | "bolt.fill"
+    | "bolt.slash.fill"
+    | "bolt.badge.automatic.fill" => {
+    if (flash === "on") return "bolt.fill";
+    if (flash === "auto") return "bolt.badge.automatic.fill";
+    return "bolt.slash.fill";
+  };
+
   const flipCamera = () => {
-    flipRotate.value = withSpring(flipRotate.value + 180, {
-      damping: 12,
-      stiffness: 100,
-    });
     setFacing((prev) => (prev === "back" ? "front" : "back"));
   };
 
@@ -114,151 +88,152 @@ export function CameraScreen({ onClose, onPhoto }: CameraScreenProps) {
     }
   };
 
-  const takePhoto = useCallback(async () => {
-    if (capturing) return;
+  const takePhoto = async () => {
+    if (capturing || !cameraRef.current) return;
     setCapturing(true);
 
-    // Shutter animation
+    // Animate shutter
     shutterScale.value = withSpring(
       0.82,
-      { damping: 10, stiffness: 200 },
+      { damping: 12, stiffness: 200 },
       () => {
-        shutterScale.value = withSpring(1, { damping: 10, stiffness: 200 });
+        shutterScale.value = withSpring(1, { damping: 12, stiffness: 200 });
       },
     );
     shutterRingScale.value = withSpring(
-      0.9,
-      { damping: 10, stiffness: 200 },
+      0.88,
+      { damping: 12, stiffness: 200 },
       () => {
-        shutterRingScale.value = withSpring(1, { damping: 10, stiffness: 200 });
+        shutterRingScale.value = withSpring(1, { damping: 12, stiffness: 200 });
       },
     );
 
-    // Flash overlay blink (simulates flash)
-    if (flash === "on") {
-      flashOverlay.value = withTiming(1, { duration: 50 }, () => {
-        flashOverlay.value = withTiming(0, { duration: 150 });
-      });
-    }
-
-    Vibration.vibrate(40);
+    Vibration.vibrate(35);
 
     try {
-      const result = await ImagePicker.launchCameraAsync({
-        cameraType:
-          facing === "front"
-            ? ImagePicker.CameraType.front
-            : ImagePicker.CameraType.back,
-        quality: 1,
-        allowsEditing: false,
-        // Flash: expo-image-picker doesn't expose flash control directly,
-        // so we handle it visually via the overlay blink above.
-      });
-
-      if (!result.canceled && result.assets[0]) {
-        const uri = result.assets[0].uri;
-        setLastPhoto(uri);
-        onPhoto?.(uri);
+      const photo = await cameraRef.current.takePictureAsync({ quality: 1 });
+      if (photo?.uri) {
+        setLastPhoto(photo.uri);
+        onPhoto?.(photo.uri);
       }
     } catch (e) {
-      console.warn("Camera error:", e);
+      console.warn("Failed to take photo:", e);
     } finally {
       setCapturing(false);
     }
-  }, [capturing, facing, flash]);
+  };
 
-  // ── Permission Gate ─────────────────────────────────────────────────────────
-  if (hasCameraPermission === null) {
+  // ── Permission states ──────────────────────────────────────────────────────
+  if (!permission) {
     return (
-      <View style={styles.permissionContainer}>
-        <Text style={styles.permissionText}>Requesting camera…</Text>
+      <View style={styles.permContainer}>
+        <ActivityIndicator color="#fff" />
       </View>
     );
   }
 
-  if (!hasCameraPermission) {
+  if (!permission.granted) {
     return (
-      <View style={styles.permissionContainer}>
-        <IconSymbol name="camera.fill" size={48} color="#888" />
-        <Text style={styles.permissionText}>Camera access denied</Text>
-        <Text style={styles.permissionSub}>
-          Go to Settings → TheSpot → Camera to enable it.
-        </Text>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-          <IconSymbol name="xmark" size={22} color="#fff" />
+      <View style={styles.permContainer}>
+        <IconSymbol
+          name="camera.fill"
+          size={52}
+          color="rgba(255,255,255,0.5)"
+        />
+        <Text style={styles.permTitle}>Camera access needed</Text>
+        <Text style={styles.permSub}>Allow camera access to take photos.</Text>
+        <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
+          <Text style={styles.permBtnText}>Allow Camera</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.permClose} onPress={onClose}>
+          <IconSymbol name="xmark" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
     );
   }
 
-  // ── UI ──────────────────────────────────────────────────────────────────────
+  // ── Main camera UI ─────────────────────────────────────────────────────────
   return (
     <View style={StyleSheet.absoluteFill}>
       <StatusBar
         barStyle="light-content"
-        backgroundColor="transparent"
         translucent
+        backgroundColor="transparent"
       />
 
-      {/* ── Dark background (simulates viewfinder) ── */}
-      <View style={styles.viewfinder}>
-        <Text style={styles.viewfinderHint}>📷 Tap shutter to open camera</Text>
-      </View>
-
-      {/* ── White flash overlay ── */}
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          styles.flashOverlay,
-          flashOverlayStyle,
-        ]}
-        pointerEvents="none"
+      {/* Live viewfinder */}
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        facing={facing}
+        flash={flash}
       />
+
+      {/* Dark scrim at top for readability */}
+      <View style={styles.topScrim} />
+      {/* Dark scrim at bottom for controls */}
+      <View style={styles.bottomScrim} />
 
       {/* ── Top bar ── */}
       <Animated.View
-        entering={FadeIn.delay(100).duration(300)}
+        entering={FadeIn.delay(80).duration(250)}
         style={[styles.topBar, { paddingTop: insets.top + 8 }]}
       >
-        {/* Close button */}
         <TouchableOpacity
           style={styles.topIconBtn}
           onPress={onClose}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
         >
-          <IconSymbol name="xmark" size={22} color="#fff" />
+          <IconSymbol name="xmark" size={20} color="#fff" />
         </TouchableOpacity>
 
-        {/* Flash */}
         <TouchableOpacity
-          style={styles.topIconBtn}
+          style={[styles.topIconBtn, flash === "on" && styles.flashActive]}
           onPress={cycleFlash}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
         >
           <IconSymbol
-            name={flashIcon()}
+            name={flashIconName()}
             size={22}
-            color={flash === "on" ? "#FFD700" : "#fff"}
+            color={flash === "on" ? "#FFD60A" : "#fff"}
           />
         </TouchableOpacity>
       </Animated.View>
 
-      {/* ── Top-right label strip (story indicator row, like Instagram) ── */}
+      {/* ── Mode labels (STORY · PHOTO · VIDEO) ── */}
       <Animated.View
-        entering={FadeIn.delay(200).duration(300)}
-        style={[styles.storyStrip, { top: insets.top + 56 }]}
+        entering={FadeIn.delay(160).duration(250)}
+        style={[styles.modeStrip, { bottom: insets.bottom + 106 }]}
       >
-        <View style={styles.storyDot} />
-        <View style={[styles.storyDot, styles.storyDotActive]} />
-        <View style={styles.storyDot} />
+        {(["STORY", "PHOTO", "VIDEO"] as const).map((label) => (
+          <Text
+            key={label}
+            style={[
+              styles.modeLabel,
+              label === "PHOTO" && styles.modeLabelActive,
+            ]}
+          >
+            {label}
+          </Text>
+        ))}
+      </Animated.View>
+
+      {/* ── Story dots ── */}
+      <Animated.View
+        entering={FadeIn.delay(120).duration(250)}
+        style={[styles.storyDots, { top: insets.top + 56 }]}
+      >
+        <View style={styles.dot} />
+        <View style={[styles.dot, styles.dotActive]} />
+        <View style={styles.dot} />
       </Animated.View>
 
       {/* ── Bottom controls ── */}
       <Animated.View
-        entering={FadeIn.delay(150).duration(300)}
-        style={[styles.bottomBar, { paddingBottom: insets.bottom + 24 }]}
+        entering={FadeIn.delay(100).duration(250)}
+        style={[styles.bottomBar, { paddingBottom: insets.bottom + 32 }]}
       >
-        {/* Gallery thumbnail */}
+        {/* Gallery */}
         <TouchableOpacity
           style={styles.galleryBtn}
           onPress={openGallery}
@@ -274,91 +249,99 @@ export function CameraScreen({ onClose, onPhoto }: CameraScreenProps) {
         </TouchableOpacity>
 
         {/* Shutter */}
-        <Pressable onPress={takePhoto} style={styles.shutterWrapper}>
+        <Pressable onPress={takePhoto} disabled={capturing}>
           <Animated.View style={[styles.shutterRing, shutterRingStyle]}>
-            <Animated.View style={[styles.shutterInner, shutterStyle]} />
+            <Animated.View
+              style={[
+                styles.shutterInner,
+                shutterStyle,
+                capturing && { opacity: 0.6 },
+              ]}
+            />
           </Animated.View>
         </Pressable>
 
-        {/* Flip camera */}
+        {/* Flip */}
         <TouchableOpacity
           style={styles.flipBtn}
           onPress={flipCamera}
           activeOpacity={0.75}
         >
-          <Animated.View style={flipStyle}>
-            <IconSymbol
-              name="arrow.triangle.2.circlepath.camera"
-              size={26}
-              color="#fff"
-            />
-          </Animated.View>
+          <IconSymbol
+            name="arrow.triangle.2.circlepath.camera"
+            size={26}
+            color="#fff"
+          />
         </TouchableOpacity>
-      </Animated.View>
-
-      {/* ── Side label: STORY / REELS / PHOTO (Instagram style) ── */}
-      <Animated.View
-        entering={FadeIn.delay(300).duration(300)}
-        style={[styles.modeStrip, { bottom: insets.bottom + 100 }]}
-      >
-        {["STORY", "PHOTO", "VIDEO"].map((label, i) => (
-          <Text
-            key={label}
-            style={[styles.modeLabel, i === 1 && styles.modeLabelActive]}
-          >
-            {label}
-          </Text>
-        ))}
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  permissionContainer: {
+  // Permission screen
+  permContainer: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: "#0a0a0a",
     alignItems: "center",
     justifyContent: "center",
-    gap: 12,
+    gap: 14,
     padding: 32,
   },
-  permissionText: {
+  permTitle: {
     color: "#fff",
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
     textAlign: "center",
   },
-  permissionSub: {
-    color: "#aaa",
+  permSub: {
+    color: "rgba(255,255,255,0.5)",
     fontSize: 14,
     textAlign: "center",
     lineHeight: 20,
   },
-  closeBtn: {
-    marginTop: 16,
-    padding: 12,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    borderRadius: 24,
+  permBtn: {
+    marginTop: 8,
+    paddingHorizontal: 28,
+    paddingVertical: 13,
+    backgroundColor: "#fff",
+    borderRadius: 30,
   },
-  // ── Viewfinder ──
-  viewfinder: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#0a0a0a",
+  permBtnText: {
+    color: "#000",
+    fontWeight: "700",
+    fontSize: 15,
+  },
+  permClose: {
+    position: "absolute",
+    top: 56,
+    left: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
   },
-  viewfinderHint: {
-    color: "rgba(255,255,255,0.3)",
-    fontSize: 14,
-    letterSpacing: 0.4,
+  // Scrims
+  topScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 160,
+    backgroundColor: "transparent",
+    // gradient-like using shadow tricks is not possible inline; rely on dark ux contrast
   },
-  // ── Flash ──
-  flashOverlay: {
-    backgroundColor: "#fff",
-    zIndex: 50,
+  bottomScrim: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 200,
+    backgroundColor: "rgba(0,0,0,0.35)",
   },
-  // ── Top bar ──
+  // Top bar
   topBar: {
     position: "absolute",
     top: 0,
@@ -379,43 +362,48 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  // ── Story dots (Instagram's story indicator row) ──
-  storyStrip: {
+  flashActive: {
+    backgroundColor: "rgba(255,214,10,0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(255,214,10,0.5)",
+  },
+  // Story dots
+  storyDots: {
     position: "absolute",
     alignSelf: "center",
     flexDirection: "row",
     gap: 6,
     zIndex: 10,
   },
-  storyDot: {
+  dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "rgba(255,255,255,0.4)",
+    backgroundColor: "rgba(255,255,255,0.35)",
   },
-  storyDotActive: {
-    backgroundColor: "#fff",
+  dotActive: {
     width: 20,
+    backgroundColor: "#fff",
     borderRadius: 3,
   },
-  // ── Mode strip ──
+  // Mode strip
   modeStrip: {
     position: "absolute",
     alignSelf: "center",
     flexDirection: "row",
-    gap: 24,
+    gap: 28,
     zIndex: 10,
   },
   modeLabel: {
-    color: "rgba(255,255,255,0.45)",
+    color: "rgba(255,255,255,0.4)",
     fontSize: 12,
     fontWeight: "700",
-    letterSpacing: 1.2,
+    letterSpacing: 1.3,
   },
   modeLabelActive: {
     color: "#fff",
   },
-  // ── Bottom bar ──
+  // Bottom bar
   bottomBar: {
     position: "absolute",
     bottom: 0,
@@ -424,53 +412,43 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 40,
+    paddingHorizontal: 44,
     zIndex: 10,
   },
-  // Gallery
   galleryBtn: {
-    width: 52,
-    height: 52,
+    width: 54,
+    height: 54,
     borderRadius: 10,
     overflow: "hidden",
     borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.55)",
+    borderColor: "rgba(255,255,255,0.5)",
   },
-  galleryThumb: {
-    width: "100%",
-    height: "100%",
-  },
+  galleryThumb: { width: "100%", height: "100%" },
   galleryPlaceholder: {
     flex: 1,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Shutter
-  shutterWrapper: {
+    backgroundColor: "rgba(255,255,255,0.12)",
     alignItems: "center",
     justifyContent: "center",
   },
   shutterRing: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
+    width: 82,
+    height: 82,
+    borderRadius: 41,
     borderWidth: 4,
     borderColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
   },
   shutterInner: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: "#fff",
   },
-  // Flip
   flipBtn: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",

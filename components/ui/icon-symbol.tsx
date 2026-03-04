@@ -91,6 +91,15 @@ const MAPPING = {
   "arrow.up": "arrow-upward",
   link: "link",
   "arrow.up.forward": "open-in-new",
+
+  // Camera screen icons
+  "bolt.fill": "bolt",
+  "bolt.slash.fill": "flash-off",
+  "bolt.badge.automatic.fill": "flash-auto",
+  "camera.fill": "camera-alt",
+  "photo.fill": "photo",
+  "arrow.triangle.2.circlepath.camera": "flip-camera-ios",
+  "camera.rotate.fill": "flip-camera-ios",
 } as IconMapping;
 
 /**

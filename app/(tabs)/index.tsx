@@ -1,3 +1,4 @@
+import { CameraScreen } from "@/components/camera-screen";
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
@@ -22,12 +23,17 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
     FadeIn,
     SlideInUp,
     SlideOutUp,
+    runOnJS,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// Swipe distance threshold to trigger camera open
+const SWIPE_THRESHOLD = 60;
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -36,6 +42,18 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+
+  // ── Camera state ──────────────────────────────────────────────────────────
+  const [cameraOpen, setCameraOpen] = useState(false);
+
+  // Swipe-right on the home screen opens the camera (like Instagram)
+  const panGesture = Gesture.Pan()
+    .activeOffsetX([SWIPE_THRESHOLD, 9999]) // only trigger on rightward swipes
+    .onEnd((e) => {
+      if (e.translationX > SWIPE_THRESHOLD) {
+        runOnJS(setCameraOpen)(true);
+      }
+    });
 
   const [location, setLocation] = useState<{
     latitude: number;
@@ -252,406 +270,462 @@ export default function HomeScreen() {
   };
 
   return (
-    <Animated.View
-      entering={FadeIn.duration(800)}
-      style={[styles.container, { backgroundColor: colors.background }]}
-    >
-      {/* New Notification Alert Floater */}
-      {showNotifAlert && (
-        <Animated.View
-          entering={SlideInUp.duration(350).springify()}
-          exiting={SlideOutUp.duration(300)}
-          style={[styles.notifFloater, { top: insets.top + 12 }]}
-        >
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={styles.notifFloaterInner}
-            onPress={() => {
-              dismissAlert();
-              router.push("/notifications");
-            }}
-          >
-            <View style={styles.notifFloaterDot} />
-            <ThemedText style={styles.notifFloaterText}>
-              {newNotifCount === 1
-                ? "1 new notification"
-                : `${newNotifCount} new notifications`}
-            </ThemedText>
-            <IconSymbol name="xmark" size={12} color="#fff" />
-          </TouchableOpacity>
-        </Animated.View>
-      )}
-      {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: colors.card, borderBottomColor: colors.border },
-        ]}
+    <>
+      {/* ── Camera Modal (full-screen, covers tab bar) ── */}
+      <Modal
+        visible={cameraOpen}
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setCameraOpen(false)}
       >
-        <View
-          style={[styles.headerAccent, { backgroundColor: colors.primary }]}
+        <CameraScreen
+          onClose={() => setCameraOpen(false)}
+          onPhoto={(uri) => {
+            // Photo taken — close camera (extend here to navigate/share)
+            setCameraOpen(false);
+          }}
         />
-        <View style={{ flex: 1 }}>
-          <ThemedText style={styles.headerTitle}>Nearby Events</ThemedText>
-          <ThemedText
-            style={[styles.headerSubtitle, { color: colors.tabIconDefault }]}
-          >
-            {location ? `Within ${radius}km of you` : "Getting your location…"}
-          </ThemedText>
-        </View>
-        <View style={styles.headerRight}>
-          <TouchableOpacity
-            style={[
-              styles.iconButton,
-              { backgroundColor: colors.primary + "20" },
-            ]}
-            onPress={() => router.push("/notifications")}
-          >
-            <IconSymbol name="bell.fill" size={18} color={colors.primary} />
-            {hasUnreadNotifications && (
-              <View style={[styles.badge, { borderColor: colors.card }]} />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.iconButton,
-              { backgroundColor: colors.primary + "20" },
-            ]}
-            onPress={openFilterModal}
-          >
-            <IconSymbol
-              name="slider.horizontal.3"
-              size={18}
-              color={colors.primary}
-            />
-            {selectedTags.length > 0 && (
-              <View
-                style={[styles.filterDot, { backgroundColor: colors.primary }]}
-              />
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
+      </Modal>
 
-      {/* Active Filters */}
-      {selectedTags.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={[
-            styles.tagsContainer,
-            { backgroundColor: colors.card, borderBottomColor: colors.border },
-          ]}
-          contentContainerStyle={styles.tagsContent}
+      {/* ── Home screen with swipe-right gesture ── */}
+      <GestureDetector gesture={panGesture}>
+        <Animated.View
+          entering={FadeIn.duration(800)}
+          style={[styles.container, { backgroundColor: colors.background }]}
         >
-          {selectedTags.map((tag) => (
-            <View
-              key={tag}
-              style={[styles.tag, { backgroundColor: colors.primary }]}
+          {/* New Notification Alert Floater */}
+          {showNotifAlert && (
+            <Animated.View
+              entering={SlideInUp.duration(350).springify()}
+              exiting={SlideOutUp.duration(300)}
+              style={[styles.notifFloater, { top: insets.top + 12 }]}
             >
-              <ThemedText
-                style={[styles.tagText, { color: colors.background }]}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.notifFloaterInner}
+                onPress={() => {
+                  dismissAlert();
+                  router.push("/notifications");
+                }}
               >
-                {tag}
+                <View style={styles.notifFloaterDot} />
+                <ThemedText style={styles.notifFloaterText}>
+                  {newNotifCount === 1
+                    ? "1 new notification"
+                    : `${newNotifCount} new notifications`}
+                </ThemedText>
+                <IconSymbol name="xmark" size={12} color="#fff" />
+              </TouchableOpacity>
+            </Animated.View>
+          )}
+          {/* Header */}
+          <View
+            style={[
+              styles.header,
+              {
+                backgroundColor: colors.card,
+                borderBottomColor: colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[styles.headerAccent, { backgroundColor: colors.primary }]}
+            />
+            <View style={{ flex: 1 }}>
+              <ThemedText style={styles.headerTitle}>Nearby Events</ThemedText>
+              <ThemedText
+                style={[
+                  styles.headerSubtitle,
+                  { color: colors.tabIconDefault },
+                ]}
+              >
+                {location
+                  ? `Within ${radius}km of you`
+                  : "Getting your location…"}
               </ThemedText>
-              <TouchableOpacity onPress={() => toggleTag(tag)}>
+            </View>
+            <View style={styles.headerRight}>
+              <TouchableOpacity
+                style={[
+                  styles.iconButton,
+                  { backgroundColor: colors.primary + "20" },
+                ]}
+                onPress={() => router.push("/notifications")}
+              >
+                <IconSymbol name="bell.fill" size={18} color={colors.primary} />
+                {hasUnreadNotifications && (
+                  <View style={[styles.badge, { borderColor: colors.card }]} />
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.iconButton,
+                  { backgroundColor: colors.primary + "20" },
+                ]}
+                onPress={openFilterModal}
+              >
                 <IconSymbol
-                  name="xmark.circle.fill"
-                  size={16}
-                  color={colors.background}
+                  name="slider.horizontal.3"
+                  size={18}
+                  color={colors.primary}
                 />
+                {selectedTags.length > 0 && (
+                  <View
+                    style={[
+                      styles.filterDot,
+                      { backgroundColor: colors.primary },
+                    ]}
+                  />
+                )}
               </TouchableOpacity>
             </View>
-          ))}
-        </ScrollView>
-      )}
-
-      {/* Events List */}
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-          />
-        }
-      >
-        {loading ? (
-          <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <ThemedText style={styles.loadingText}>
-              Finding events near you...
-            </ThemedText>
           </View>
-        ) : error ? (
-          <View style={styles.centerContainer}>
-            <IconSymbol
-              name="exclamationmark.triangle.fill"
-              size={48}
-              color={colors.notification}
-            />
-            <ThemedText
-              style={[styles.errorText, { color: colors.notification }]}
+
+          {/* Active Filters */}
+          {selectedTags.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={[
+                styles.tagsContainer,
+                {
+                  backgroundColor: colors.card,
+                  borderBottomColor: colors.border,
+                },
+              ]}
+              contentContainerStyle={styles.tagsContent}
             >
-              {error}
-            </ThemedText>
-            <ModernButton
-              title="Try Again"
-              onPress={onRefresh}
-              style={styles.retryButton}
-            />
-          </View>
-        ) : events.length === 0 ? (
-          <View style={styles.centerContainer}>
-            <IconSymbol
-              name="calendar.badge.exclamationmark"
-              size={48}
-              color={colors.icon}
-            />
-            <ThemedText style={styles.emptyText}>
-              No events found nearby
-            </ThemedText>
-            <ThemedText style={styles.emptySubtext}>
-              Try adjusting your radius or filters
-            </ThemedText>
-          </View>
-        ) : (
-          events.map((event) => (
-            <EventCard
-              key={event.id}
-              event={event}
-              colors={colors}
-              router={router}
-            />
-          ))
-        )}
-      </ScrollView>
+              {selectedTags.map((tag) => (
+                <View
+                  key={tag}
+                  style={[styles.tag, { backgroundColor: colors.primary }]}
+                >
+                  <ThemedText
+                    style={[styles.tagText, { color: colors.background }]}
+                  >
+                    {tag}
+                  </ThemedText>
+                  <TouchableOpacity onPress={() => toggleTag(tag)}>
+                    <IconSymbol
+                      name="xmark.circle.fill"
+                      size={16}
+                      color={colors.background}
+                    />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+          )}
 
-      {/* Filter Modal */}
-      <Modal
-        visible={filterModalVisible}
-        animationType="slide"
-        transparent={true}
-        statusBarTranslucent
-        onRequestClose={() => {
-          Keyboard.dismiss();
-          setFilterModalVisible(false);
-        }}
-      >
-        <View style={styles.modalOverlay}>
-          {/* Tapping the dark backdrop closes the modal */}
-          <TouchableOpacity
-            style={StyleSheet.absoluteFillObject}
-            activeOpacity={1}
-            onPress={() => {
+          {/* Events List */}
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primary}
+              />
+            }
+          >
+            {loading ? (
+              <View style={styles.centerContainer}>
+                <ActivityIndicator size="large" color={colors.primary} />
+                <ThemedText style={styles.loadingText}>
+                  Finding events near you...
+                </ThemedText>
+              </View>
+            ) : error ? (
+              <View style={styles.centerContainer}>
+                <IconSymbol
+                  name="exclamationmark.triangle.fill"
+                  size={48}
+                  color={colors.notification}
+                />
+                <ThemedText
+                  style={[styles.errorText, { color: colors.notification }]}
+                >
+                  {error}
+                </ThemedText>
+                <ModernButton
+                  title="Try Again"
+                  onPress={onRefresh}
+                  style={styles.retryButton}
+                />
+              </View>
+            ) : events.length === 0 ? (
+              <View style={styles.centerContainer}>
+                <IconSymbol
+                  name="calendar.badge.exclamationmark"
+                  size={48}
+                  color={colors.icon}
+                />
+                <ThemedText style={styles.emptyText}>
+                  No events found nearby
+                </ThemedText>
+                <ThemedText style={styles.emptySubtext}>
+                  Try adjusting your radius or filters
+                </ThemedText>
+              </View>
+            ) : (
+              events.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  colors={colors}
+                  router={router}
+                />
+              ))
+            )}
+          </ScrollView>
+
+          {/* Filter Modal */}
+          <Modal
+            visible={filterModalVisible}
+            animationType="slide"
+            transparent={true}
+            statusBarTranslucent
+            onRequestClose={() => {
               Keyboard.dismiss();
               setFilterModalVisible(false);
             }}
-          />
-
-          {/* Sheet */}
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.modalKAV}
           >
-            <View
-              style={[styles.modalContent, { backgroundColor: colors.card }]}
-            >
-              {/* Handle bar */}
-              <View style={styles.handleBar} />
+            <View style={styles.modalOverlay}>
+              {/* Tapping the dark backdrop closes the modal */}
+              <TouchableOpacity
+                style={StyleSheet.absoluteFillObject}
+                activeOpacity={1}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setFilterModalVisible(false);
+                }}
+              />
 
-              {/* Header */}
-              <View style={styles.modalHeader}>
-                <ThemedText style={styles.modalTitle} type="title">
-                  Filters
-                </ThemedText>
-                <TouchableOpacity
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setFilterModalVisible(false);
-                  }}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              {/* Sheet */}
+              <KeyboardAvoidingView
+                behavior={Platform.OS === "ios" ? "padding" : "height"}
+                style={styles.modalKAV}
+              >
+                <View
+                  style={[
+                    styles.modalContent,
+                    { backgroundColor: colors.card },
+                  ]}
                 >
-                  <IconSymbol
-                    name="xmark.circle.fill"
-                    size={28}
-                    color={colors.icon}
-                  />
-                </TouchableOpacity>
-              </View>
+                  {/* Handle bar */}
+                  <View style={styles.handleBar} />
 
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                bounces={false}
-                contentContainerStyle={styles.modalScrollContent}
-              >
-                {/* Radius */}
-                <View style={styles.filterSection}>
-                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                    Radius (km)
-                  </ThemedText>
-                  <View
-                    style={[
-                      styles.rawInputContainer,
-                      {
-                        borderColor: colors.border,
-                        backgroundColor: colors.background,
-                      },
-                    ]}
-                  >
-                    <TextInput
-                      ref={radiusInputRef}
-                      style={[styles.rawInput, { color: colors.text }]}
-                      value={tempRadius}
-                      onChangeText={(text) =>
-                        setTempRadius(text.replace(/[^0-9]/g, ""))
-                      }
-                      keyboardType="number-pad"
-                      returnKeyType="done"
-                      onSubmitEditing={Keyboard.dismiss}
-                      placeholderTextColor={colors.icon}
-                      placeholder="10"
-                      maxLength={3}
-                      selectTextOnFocus
-                    />
-                    <ThemedText
-                      style={[styles.rawInputSuffix, { color: colors.icon }]}
-                    >
-                      km
+                  {/* Header */}
+                  <View style={styles.modalHeader}>
+                    <ThemedText style={styles.modalTitle} type="title">
+                      Filters
                     </ThemedText>
+                    <TouchableOpacity
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setFilterModalVisible(false);
+                      }}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <IconSymbol
+                        name="xmark.circle.fill"
+                        size={28}
+                        color={colors.icon}
+                      />
+                    </TouchableOpacity>
                   </View>
 
-                  <View style={styles.radiusOptions}>
-                    {[5, 10, 20, 50].map((r) => (
-                      <TouchableOpacity
-                        key={r}
+                  <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    bounces={false}
+                    contentContainerStyle={styles.modalScrollContent}
+                  >
+                    {/* Radius */}
+                    <View style={styles.filterSection}>
+                      <ThemedText
+                        style={styles.filterLabel}
+                        type="defaultSemiBold"
+                      >
+                        Radius (km)
+                      </ThemedText>
+                      <View
                         style={[
-                          styles.radiusOption,
-                          { backgroundColor: colors.background },
-                          tempRadius === r.toString() && {
-                            backgroundColor: colors.primary,
+                          styles.rawInputContainer,
+                          {
+                            borderColor: colors.border,
+                            backgroundColor: colors.background,
                           },
                         ]}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setTempRadius(r.toString());
-                        }}
                       >
+                        <TextInput
+                          ref={radiusInputRef}
+                          style={[styles.rawInput, { color: colors.text }]}
+                          value={tempRadius}
+                          onChangeText={(text) =>
+                            setTempRadius(text.replace(/[^0-9]/g, ""))
+                          }
+                          keyboardType="number-pad"
+                          returnKeyType="done"
+                          onSubmitEditing={Keyboard.dismiss}
+                          placeholderTextColor={colors.icon}
+                          placeholder="10"
+                          maxLength={3}
+                          selectTextOnFocus
+                        />
                         <ThemedText
                           style={[
-                            styles.radiusOptionText,
-                            {
-                              color:
-                                tempRadius === r.toString()
-                                  ? colors.background
-                                  : colors.text,
-                            },
+                            styles.rawInputSuffix,
+                            { color: colors.icon },
                           ]}
                         >
-                          {r}km
+                          km
                         </ThemedText>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
+                      </View>
 
-                {/* Common Tags */}
-                <View style={styles.filterSection}>
-                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                    Common Tags
-                  </ThemedText>
-                  <View style={styles.commonTags}>
-                    {commonTags.map((tag) => (
-                      <TouchableOpacity
-                        key={tag}
+                      <View style={styles.radiusOptions}>
+                        {[5, 10, 20, 50].map((r) => (
+                          <TouchableOpacity
+                            key={r}
+                            style={[
+                              styles.radiusOption,
+                              { backgroundColor: colors.background },
+                              tempRadius === r.toString() && {
+                                backgroundColor: colors.primary,
+                              },
+                            ]}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              setTempRadius(r.toString());
+                            }}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.radiusOptionText,
+                                {
+                                  color:
+                                    tempRadius === r.toString()
+                                      ? colors.background
+                                      : colors.text,
+                                },
+                              ]}
+                            >
+                              {r}km
+                            </ThemedText>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Common Tags */}
+                    <View style={styles.filterSection}>
+                      <ThemedText
+                        style={styles.filterLabel}
+                        type="defaultSemiBold"
+                      >
+                        Common Tags
+                      </ThemedText>
+                      <View style={styles.commonTags}>
+                        {commonTags.map((tag) => (
+                          <TouchableOpacity
+                            key={tag}
+                            style={[
+                              styles.commonTag,
+                              { backgroundColor: colors.background },
+                              tempSelectedTags.includes(tag) && {
+                                backgroundColor: colors.primary,
+                              },
+                            ]}
+                            onPress={() => toggleTempTag(tag)}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.commonTagText,
+                                {
+                                  color: tempSelectedTags.includes(tag)
+                                    ? colors.background
+                                    : colors.text,
+                                },
+                              ]}
+                            >
+                              {tag}
+                            </ThemedText>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    {/* Custom Tags */}
+                    <View style={styles.filterSection}>
+                      <ThemedText
+                        style={styles.filterLabel}
+                        type="defaultSemiBold"
+                      >
+                        Custom Tags (comma-separated)
+                      </ThemedText>
+                      <View
                         style={[
-                          styles.commonTag,
-                          { backgroundColor: colors.background },
-                          tempSelectedTags.includes(tag) && {
-                            backgroundColor: colors.primary,
+                          styles.rawInputContainer,
+                          {
+                            borderColor: colors.border,
+                            backgroundColor: colors.background,
                           },
                         ]}
-                        onPress={() => toggleTempTag(tag)}
                       >
-                        <ThemedText
+                        <TextInput
+                          ref={tagsInputRef}
                           style={[
-                            styles.commonTagText,
-                            {
-                              color: tempSelectedTags.includes(tag)
-                                ? colors.background
-                                : colors.text,
-                            },
+                            styles.rawInput,
+                            { color: colors.text, flex: 1 },
                           ]}
-                        >
-                          {tag}
-                        </ThemedText>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
+                          value={tempTags}
+                          onChangeText={setTempTags}
+                          placeholder="e.g., hiking, concert, party"
+                          placeholderTextColor={colors.icon}
+                          returnKeyType="done"
+                          onSubmitEditing={Keyboard.dismiss}
+                          autoCorrect={false}
+                          autoCapitalize="none"
+                        />
+                      </View>
+                    </View>
+                  </ScrollView>
 
-                {/* Custom Tags */}
-                <View style={styles.filterSection}>
-                  <ThemedText style={styles.filterLabel} type="defaultSemiBold">
-                    Custom Tags (comma-separated)
-                  </ThemedText>
+                  {/* Action buttons pinned OUTSIDE ScrollView — always visible */}
                   <View
                     style={[
-                      styles.rawInputContainer,
-                      {
-                        borderColor: colors.border,
-                        backgroundColor: colors.background,
-                      },
+                      styles.modalActions,
+                      { borderTopColor: colors.border },
                     ]}
                   >
-                    <TextInput
-                      ref={tagsInputRef}
-                      style={[styles.rawInput, { color: colors.text, flex: 1 }]}
-                      value={tempTags}
-                      onChangeText={setTempTags}
-                      placeholder="e.g., hiking, concert, party"
-                      placeholderTextColor={colors.icon}
-                      returnKeyType="done"
-                      onSubmitEditing={Keyboard.dismiss}
-                      autoCorrect={false}
-                      autoCapitalize="none"
+                    <ModernButton
+                      title="Reset"
+                      onPress={resetFilters}
+                      variant="outline"
+                      style={styles.modalButton}
+                    />
+                    <ModernButton
+                      title="Apply"
+                      onPress={applyFilters}
+                      style={styles.modalButton}
                     />
                   </View>
                 </View>
-              </ScrollView>
+              </KeyboardAvoidingView>
 
-              {/* Action buttons pinned OUTSIDE ScrollView — always visible */}
+              {/* Gap-filler: card color extending to screen bottom edge */}
               <View
-                style={[styles.modalActions, { borderTopColor: colors.border }]}
-              >
-                <ModernButton
-                  title="Reset"
-                  onPress={resetFilters}
-                  variant="outline"
-                  style={styles.modalButton}
-                />
-                <ModernButton
-                  title="Apply"
-                  onPress={applyFilters}
-                  style={styles.modalButton}
-                />
-              </View>
+                style={{
+                  backgroundColor: colors.card,
+                  height: Math.max(insets.bottom, 20),
+                }}
+              />
             </View>
-          </KeyboardAvoidingView>
-
-          {/* Gap-filler: card color extending to screen bottom edge */}
-          <View
-            style={{
-              backgroundColor: colors.card,
-              height: Math.max(insets.bottom, 20),
-            }}
-          />
-        </View>
-      </Modal>
-    </Animated.View>
+          </Modal>
+        </Animated.View>
+      </GestureDetector>
+    </>
   );
 }
 
