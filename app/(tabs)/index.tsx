@@ -1,5 +1,6 @@
 import { CameraScreen } from "@/components/camera-screen";
 import { StoryEditScreen } from "@/components/story-edit-screen";
+import { StoryViewerScreen } from "@/components/story-viewer-screen";
 import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
@@ -49,20 +50,25 @@ export default function HomeScreen() {
   const isDark = colorScheme === "dark";
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const navigation = useNavigation();
 
   // ── Camera state ──────────────────────────────────────────────────────────
   const [cameraOpen, setCameraOpen] = useState(false);
   const [storyDraft, setStoryDraft] = useState<string | null>(null);
   const [storyFeed, setStoryFeed] = useState<StoryGroup[]>([]);
+  const [activeStoryGroup, setActiveStoryGroup] = useState<StoryGroup | null>(
+    null,
+  );
 
-  // Hide tab bar when camera is open
+  // Hide tab bar when camera or story viewer is open
   useEffect(() => {
     navigation.setOptions({
-      tabBarStyle: { display: cameraOpen ? "none" : "flex" },
+      tabBarStyle: {
+        display: cameraOpen || activeStoryGroup ? "none" : "flex",
+      },
     });
-  }, [cameraOpen, navigation]);
+  }, [cameraOpen, activeStoryGroup, navigation]);
 
   // Swipe-right on the home screen opens the camera (like Instagram)
   const panGesture = Gesture.Pan()
@@ -329,6 +335,14 @@ export default function HomeScreen() {
         />
       )}
 
+      {/* ── Story Viewer Layer ── */}
+      {activeStoryGroup && (
+        <StoryViewerScreen
+          storyGroup={activeStoryGroup}
+          onClose={() => setActiveStoryGroup(null)}
+        />
+      )}
+
       {/* ── Home screen with swipe-right gesture ── */}
       <GestureDetector gesture={panGesture}>
         <Animated.View
@@ -472,44 +486,121 @@ export default function HomeScreen() {
             }
           >
             {/* Story Feed */}
-            {storyFeed.length > 0 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={[
-                  styles.storyFeedContainer,
-                  { borderBottomColor: colors.border },
-                ]}
-                contentContainerStyle={styles.storyFeedContent}
-              >
-                {storyFeed.map((group) => (
-                  <TouchableOpacity
-                    key={group.user._id}
-                    style={styles.storyCircleContainer}
-                  >
-                    <View
-                      style={[
-                        styles.storyCircleRing,
-                        { borderColor: colors.primary },
-                      ]}
+            {/* We always render this horizontal scrollview now to house the 'Your Story' button */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={[
+                styles.storyFeedContainer,
+                { borderBottomColor: colors.border },
+              ]}
+              contentContainerStyle={styles.storyFeedContent}
+            >
+              {(() => {
+                const currentUserStoryGroup = storyFeed.find(
+                  (g) => g.user._id === user?.id,
+                );
+                const otherStories = storyFeed.filter(
+                  (g) => g.user._id !== user?.id,
+                );
+
+                return (
+                  <>
+                    {/* ALWAYS show 'Your Story' button */}
+                    <TouchableOpacity
+                      style={styles.storyCircleContainer}
+                      onPress={() => {
+                        if (currentUserStoryGroup) {
+                          setActiveStoryGroup(currentUserStoryGroup);
+                        } else {
+                          // open camera
+                          setCameraOpen(true);
+                        }
+                      }}
                     >
-                      <Image
-                        source={{
-                          uri:
-                            group.user.profilePicture ||
-                            "https://ui-avatars.com/api/?name=" +
-                              group.user.username,
+                      <View
+                        style={[
+                          styles.storyCircleRing,
+                          currentUserStoryGroup
+                            ? { borderColor: colors.primary }
+                            : {
+                                borderColor: "transparent",
+                                borderWidth: 0,
+                                width: 58,
+                                height: 58,
+                              },
+                        ]}
+                      >
+                        <Image
+                          source={{
+                            uri:
+                              user?.profilePicture ||
+                              "https://ui-avatars.com/api/?name=" +
+                                (user?.username || "You"),
+                          }}
+                          style={[
+                            styles.storyAvatar,
+                            !currentUserStoryGroup && {
+                              width: 58,
+                              height: 58,
+                              borderRadius: 29,
+                            },
+                          ]}
+                        />
+                        {!currentUserStoryGroup && (
+                          <View style={styles.addStoryBadge}>
+                            <IconSymbol name="plus" size={12} color="#fff" />
+                          </View>
+                        )}
+                      </View>
+                      <ThemedText
+                        style={[
+                          styles.storyUsername,
+                          { opacity: currentUserStoryGroup ? 1 : 0.6 },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        Your Story
+                      </ThemedText>
+                    </TouchableOpacity>
+
+                    {/* Other users' stories */}
+                    {otherStories.map((group) => (
+                      <TouchableOpacity
+                        key={group.user._id}
+                        style={styles.storyCircleContainer}
+                        onPress={() => {
+                          setActiveStoryGroup(group);
                         }}
-                        style={styles.storyAvatar}
-                      />
-                    </View>
-                    <ThemedText style={styles.storyUsername} numberOfLines={1}>
-                      {group.user.username}
-                    </ThemedText>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            )}
+                      >
+                        <View
+                          style={[
+                            styles.storyCircleRing,
+                            { borderColor: colors.primary }, // Or a gradient if possible
+                          ]}
+                        >
+                          <Image
+                            source={{
+                              uri:
+                                group.user.profilePicture ||
+                                "https://ui-avatars.com/api/?name=" +
+                                  group.user.username,
+                            }}
+                            style={styles.storyAvatar}
+                          />
+                        </View>
+                        <ThemedText
+                          style={styles.storyUsername}
+                          numberOfLines={1}
+                        >
+                          {group.user.username}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    ))}
+                  </>
+                );
+              })()}
+            </ScrollView>
 
             {loading ? (
               <View style={styles.centerContainer}>
@@ -947,11 +1038,11 @@ function EventCard({
 
 const styles = StyleSheet.create({
   storyFeedContainer: {
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   storyFeedContent: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     gap: 16,
   },
   storyCircleContainer: {
@@ -960,22 +1051,35 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   storyCircleRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   storyAvatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: "#ccc",
   },
   storyUsername: {
     fontSize: 11,
     textAlign: "center",
+  },
+  addStoryBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    backgroundColor: "#0095f6", // Instagram blue
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: "#fff", // We'll assume white background for the border, or we could use the card color. Let's make it fixed solid #fff for now.
+    alignItems: "center",
+    justifyContent: "center",
   },
   container: {
     flex: 1,
