@@ -2,6 +2,7 @@ import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStory } from "@/contexts/StoryContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
   DirectMessage,
@@ -43,6 +44,7 @@ export default function DMScreen() {
     null,
   );
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const { openStory } = useStory();
 
   const flatListRef = useRef<FlatList>(null);
 
@@ -221,10 +223,12 @@ export default function DMScreen() {
           activeOpacity={0.7}
         >
           {otherUser?.profilePicture ? (
-            <Image
-              source={{ uri: otherUser.profilePicture }}
-              style={styles.headerAvatar}
-            />
+            <TouchableOpacity onPress={() => openStory(id)} activeOpacity={0.8}>
+              <Image
+                source={{ uri: otherUser.profilePicture }}
+                style={styles.headerAvatar}
+              />
+            </TouchableOpacity>
           ) : (
             <View
               style={[styles.headerAvatar, { backgroundColor: colors.border }]}

@@ -13,7 +13,6 @@ import { StoryViewerScreen } from "@/components/story-viewer-screen";
 import { useAuth } from "@/contexts/AuthContext";
 import { getUserStories, StoryGroup } from "@/lib/api";
 import React, { createContext, useCallback, useContext, useState } from "react";
-import { StyleSheet, View } from "react-native";
 
 interface StoryContextValue {
   /** Open the story viewer for a given userId. */
@@ -54,13 +53,11 @@ export function StoryProvider({ children }: { children: React.ReactNode }) {
 
       {/* Global full-screen overlay — rendered above all navigation */}
       {activeStoryGroup && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          <StoryViewerScreen
-            storyGroup={activeStoryGroup}
-            onClose={() => setActiveStoryGroup(null)}
-            onDeleted={() => setActiveStoryGroup(null)}
-          />
-        </View>
+        <StoryViewerScreen
+          storyGroup={activeStoryGroup}
+          onClose={() => setActiveStoryGroup(null)}
+          onDeleted={() => setActiveStoryGroup(null)}
+        />
       )}
     </StoryContext.Provider>
   );

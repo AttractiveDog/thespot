@@ -3,6 +3,7 @@ import { IconSymbol } from "@/components/ui/icon-symbol";
 import { ModernButton } from "@/components/ui/modern-button";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStory } from "@/contexts/StoryContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { useEventChat } from "@/hooks/use-event-chat";
 import {
@@ -29,13 +30,18 @@ import {
     ScrollView,
     StyleSheet,
     TextInput,
-    View
+    TouchableOpacity,
+    View,
 } from "react-native";
 import Animated, {
+    Easing,
     FadeInDown,
     useAnimatedStyle,
     useSharedValue,
+    withRepeat,
+    withSequence,
     withSpring,
+    withTiming,
     ZoomIn,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,6 +53,7 @@ type ModalType = "about" | "chat" | "attendees" | null;
 export default function EventDetailScreen() {
   const params = useLocalSearchParams();
   const { user, token } = useAuth();
+  const { openStory } = useStory();
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
@@ -67,6 +74,32 @@ export default function EventDetailScreen() {
   const sendScale = useSharedValue(1);
   const sendAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: sendScale.value }],
+  }));
+
+  // Pulsing live dot for Watch Live button
+  const livePulse = useSharedValue(1);
+  const liveOpacity = useSharedValue(1);
+  useEffect(() => {
+    livePulse.value = withRepeat(
+      withSequence(
+        withTiming(1.4, { duration: 700, easing: Easing.out(Easing.ease) }),
+        withTiming(1, { duration: 700, easing: Easing.in(Easing.ease) }),
+      ),
+      -1,
+      false,
+    );
+    liveOpacity.value = withRepeat(
+      withSequence(
+        withTiming(0.3, { duration: 700 }),
+        withTiming(1, { duration: 700 }),
+      ),
+      -1,
+      false,
+    );
+  }, []);
+  const livePulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: livePulse.value }],
+    opacity: liveOpacity.value,
   }));
 
   // Real-time chat
@@ -246,48 +279,50 @@ export default function EventDetailScreen() {
       <Animated.View entering={ZoomIn.duration(400).springify()}>
         <LinearGradient
           colors={[
-            colors.primary + "60",
-            colors.secondary + "80",
-            colors.accent + "60",
+            colors.primary + "55",
+            colors.secondary + "70",
+            colors.accent + "40",
           ]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroGradient}
         >
           {/* Navigation Buttons */}
-          <View style={styles.heroNav}>
+          <View style={[styles.heroNav, { paddingTop: insets.top + 8 }]}>
             <Pressable
               onPress={() => router.back()}
-              style={[
+              style={({ pressed }) => [
                 styles.navButton,
-                { backgroundColor: colors.background + "40" },
+                { backgroundColor: colors.background + "30" },
+                pressed && { opacity: 0.7, transform: [{ scale: 0.94 }] },
               ]}
             >
-              <IconSymbol
-                name="chevron.left"
-                size={24}
-                color={colors.background}
-              />
+              <IconSymbol name="chevron.left" size={20} color="#fff" />
             </Pressable>
             <Pressable
-              style={[
+              style={({ pressed }) => [
                 styles.navButton,
-                { backgroundColor: colors.background + "40" },
+                { backgroundColor: colors.background + "30" },
+                pressed && { opacity: 0.7, transform: [{ scale: 0.94 }] },
               ]}
             >
-              <IconSymbol
-                name="square.and.arrow.up"
-                size={22}
-                color={colors.background}
-              />
+              <IconSymbol name="square.and.arrow.up" size={18} color="#fff" />
             </Pressable>
           </View>
 
           <View style={styles.heroContent}>
+            {/* Gold accent line */}
+            <View
+              style={[
+                styles.heroAccentLine,
+                { backgroundColor: colors.primary },
+              ]}
+            />
+
             <ThemedText
               style={[
                 styles.eventTitle,
-                { color: colors.background, fontFamily: Fonts.display },
+                { color: "#fff", fontFamily: Fonts.display },
               ]}
             >
               {event.title}
@@ -295,36 +330,30 @@ export default function EventDetailScreen() {
 
             <View style={styles.heroBadges}>
               <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: colors.background + "E6" },
-                ]}
+                style={[styles.badge, { backgroundColor: "rgba(0,0,0,0.35)" }]}
               >
-                <IconSymbol name="calendar" size={16} color={colors.primary} />
+                <IconSymbol name="calendar" size={14} color={colors.primary} />
                 <ThemedText
                   style={[
                     styles.badgeText,
-                    { color: colors.primary, fontFamily: Fonts.bodyBold },
+                    { color: "#fff", fontFamily: Fonts.bodyBold },
                   ]}
                 >
                   {formatDate(event.date)}
                 </ThemedText>
               </View>
               <View
-                style={[
-                  styles.badge,
-                  { backgroundColor: colors.background + "E6" },
-                ]}
+                style={[styles.badge, { backgroundColor: "rgba(0,0,0,0.35)" }]}
               >
                 <IconSymbol
                   name="clock.fill"
-                  size={16}
-                  color={colors.secondary}
+                  size={14}
+                  color={colors.primary}
                 />
                 <ThemedText
                   style={[
                     styles.badgeText,
-                    { color: colors.secondary, fontFamily: Fonts.bodyBold },
+                    { color: "#fff", fontFamily: Fonts.bodyBold },
                   ]}
                 >
                   {event.time}
@@ -335,32 +364,34 @@ export default function EventDetailScreen() {
             <View
               style={[
                 styles.locationBadge,
-                { backgroundColor: colors.background + "E6" },
+                { backgroundColor: "rgba(0,0,0,0.35)" },
               ]}
             >
               <IconSymbol
                 name="location.fill"
-                size={18}
-                color={colors.accent}
+                size={15}
+                color={colors.primary}
               />
               <ThemedText
                 style={[
                   styles.locationText,
-                  { color: colors.text, fontFamily: Fonts.body },
+                  { color: "#fff", fontFamily: Fonts.body },
                 ]}
                 numberOfLines={1}
               >
                 {event.location}
               </ThemedText>
               {event.distance !== undefined && (
-                <ThemedText
-                  style={[
-                    styles.distanceText,
-                    { color: colors.icon, fontFamily: Fonts.body },
-                  ]}
-                >
-                  • {event.distance}km
-                </ThemedText>
+                <View style={styles.distancePill}>
+                  <ThemedText
+                    style={[
+                      styles.distanceText,
+                      { color: colors.primary, fontFamily: Fonts.bodyBold },
+                    ]}
+                  >
+                    {event.distance}km
+                  </ThemedText>
+                </View>
               )}
             </View>
           </View>
@@ -369,23 +400,25 @@ export default function EventDetailScreen() {
 
       {/* Action Buttons Grid */}
       <Animated.View
-        entering={FadeInDown.delay(200).springify()}
+        entering={FadeInDown.delay(150).springify()}
         style={styles.actionsGrid}
       >
+        {/* About Card */}
         <Pressable
-          style={[
+          style={({ pressed }) => [
             styles.actionCard,
             { backgroundColor: colors.card, borderColor: colors.border },
+            pressed && styles.actionCardPressed,
           ]}
           onPress={() => setActiveModal("about")}
         >
           <View
             style={[
               styles.actionIcon,
-              { backgroundColor: colors.primary + "20" },
+              { backgroundColor: colors.primary + "18" },
             ]}
           >
-            <IconSymbol name="doc.text.fill" size={24} color={colors.primary} />
+            <IconSymbol name="doc.text.fill" size={22} color={colors.primary} />
           </View>
           <ThemedText
             style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}
@@ -402,10 +435,16 @@ export default function EventDetailScreen() {
           </ThemedText>
         </Pressable>
 
+        {/* Live Chat Card */}
         <Pressable
-          style={[
+          style={({ pressed }) => [
             styles.actionCard,
-            { backgroundColor: colors.card, borderColor: colors.border },
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.secondary + "55",
+              borderWidth: 1.5,
+            },
+            pressed && styles.actionCardPressed,
           ]}
           onPress={() => setActiveModal("chat")}
         >
@@ -417,12 +456,10 @@ export default function EventDetailScreen() {
           >
             <IconSymbol
               name="message.fill"
-              size={24}
+              size={22}
               color={colors.secondary}
             />
-            <View
-              style={[styles.liveDot, { backgroundColor: colors.accent }]}
-            />
+            <View style={[styles.liveDot, { backgroundColor: "#EF4444" }]} />
           </View>
           <ThemedText
             style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}
@@ -439,20 +476,22 @@ export default function EventDetailScreen() {
           </ThemedText>
         </Pressable>
 
+        {/* Attendees Card */}
         <Pressable
-          style={[
+          style={({ pressed }) => [
             styles.actionCard,
             { backgroundColor: colors.card, borderColor: colors.border },
+            pressed && styles.actionCardPressed,
           ]}
           onPress={() => setActiveModal("attendees")}
         >
           <View
             style={[
               styles.actionIcon,
-              { backgroundColor: colors.accent + "20" },
+              { backgroundColor: colors.primary + "18" },
             ]}
           >
-            <IconSymbol name="person.2.fill" size={24} color={colors.accent} />
+            <IconSymbol name="person.2.fill" size={22} color={colors.primary} />
           </View>
           <ThemedText
             style={[styles.actionTitle, { fontFamily: Fonts.bodyBold }]}
@@ -473,7 +512,7 @@ export default function EventDetailScreen() {
       {/* Tags */}
       {event.tags && event.tags.length > 0 && (
         <Animated.View
-          entering={FadeInDown.delay(300).springify()}
+          entering={FadeInDown.delay(250).springify()}
           style={styles.tagsSection}
         >
           <ScrollView
@@ -488,7 +527,7 @@ export default function EventDetailScreen() {
                   styles.tag,
                   {
                     backgroundColor: colors.primary + "15",
-                    borderColor: colors.primary + "30",
+                    borderColor: colors.primary + "40",
                   },
                 ]}
               >
@@ -506,60 +545,123 @@ export default function EventDetailScreen() {
         </Animated.View>
       )}
 
-      {/* Join / Admin Button */}
+      {/* Bottom Action Bar */}
       <Animated.View
-        entering={FadeInDown.delay(400).springify()}
-        style={[styles.bottomBar, { backgroundColor: colors.background }]}
+        entering={FadeInDown.delay(350).springify()}
+        style={[
+          styles.bottomBar,
+          { backgroundColor: colors.background, borderTopColor: colors.border },
+        ]}
       >
+        {/* Watch Live Button — always visible */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.watchLiveButton,
+            { borderColor: "#EF4444", backgroundColor: "#EF444415" },
+            pressed && { opacity: 0.8, transform: [{ scale: 0.97 }] },
+          ]}
+          onPress={() => setActiveModal("chat")}
+        >
+          <View style={styles.watchLiveDotWrapper}>
+            <Animated.View
+              style={[
+                styles.watchLiveDotPulse,
+                { backgroundColor: "#EF4444" },
+                livePulseStyle,
+              ]}
+            />
+            <View
+              style={[styles.watchLiveDotCore, { backgroundColor: "#EF4444" }]}
+            />
+          </View>
+          <ThemedText
+            style={[
+              styles.watchLiveText,
+              { color: "#EF4444", fontFamily: Fonts.bodyBold },
+            ]}
+          >
+            Watch Live
+          </ThemedText>
+        </Pressable>
+
+        {/* Join / Already Joined / Edit row */}
         {isCreator ? (
           <View style={styles.joinedContainer}>
             <ModernButton
               title="Edit Event"
               onPress={() => router.push(`/edit-event?eventId=${event.id}`)}
-              variant="secondary"
+              variant="outline"
               size="large"
-              style={[
-                styles.alreadyJoinedButton,
-                { borderColor: colors.primary, borderWidth: 1 },
-              ]}
+              style={styles.alreadyJoinedButton}
             />
             <Pressable
               onPress={handleDeleteEvent}
-              style={[
+              style={({ pressed }) => [
                 styles.leaveButton,
                 {
-                  backgroundColor: "#EF444420",
-                  borderWidth: 1,
+                  backgroundColor: "#EF444415",
+                  borderWidth: 1.5,
                   borderColor: "#EF4444",
                 },
+                pressed && { opacity: 0.7 },
               ]}
               disabled={deleting}
             >
               {deleting ? (
                 <ActivityIndicator size="small" color="#EF4444" />
               ) : (
-                <IconSymbol name="trash.fill" size={20} color="#EF4444" />
+                <IconSymbol name="trash.fill" size={18} color="#EF4444" />
               )}
             </Pressable>
           </View>
         ) : isAttending ? (
           <View style={styles.joinedContainer}>
-            <ModernButton
-              title="Already Joined"
-              onPress={() => {}}
-              variant="secondary"
-              size="large"
-              style={styles.alreadyJoinedButton}
-            />
+            <View
+              style={[
+                styles.alreadyJoinedButton,
+                styles.attendingBadge,
+                {
+                  backgroundColor: colors.primary + "15",
+                  borderColor: colors.primary + "50",
+                },
+              ]}
+            >
+              <IconSymbol
+                name="checkmark.circle.fill"
+                size={18}
+                color={colors.primary}
+              />
+              <ThemedText
+                style={[
+                  styles.attendingBadgeText,
+                  { color: colors.primary, fontFamily: Fonts.bodyBold },
+                ]}
+              >
+                You're Going!
+              </ThemedText>
+            </View>
             <Pressable
               onPress={handleJoinLeave}
-              style={[
+              style={({ pressed }) => [
                 styles.leaveButton,
-                { backgroundColor: colors.notification + "20" },
+                {
+                  backgroundColor: colors.notification + "15",
+                  borderWidth: 1.5,
+                  borderColor: colors.notification,
+                },
+                pressed && { opacity: 0.7 },
               ]}
               disabled={joining}
             >
-              <IconSymbol name="xmark" size={20} color={colors.notification} />
+              {joining ? (
+                <ActivityIndicator size="small" color={colors.notification} />
+              ) : (
+                <IconSymbol
+                  name="xmark"
+                  size={18}
+                  color={colors.notification}
+                />
+              )}
             </Pressable>
           </View>
         ) : (
@@ -569,7 +671,7 @@ export default function EventDetailScreen() {
             variant="primary"
             size="large"
             style={styles.joinButton}
-            disabled={joining}
+            loading={joining}
           />
         )}
       </Animated.View>
@@ -636,14 +738,24 @@ export default function EventDetailScreen() {
                 }}
               >
                 {event.createdBy.profilePicture ? (
-                  <Image
-                    source={{
-                      uri: event.createdBy.profilePicture.startsWith("/")
-                        ? `${getBaseUrl()}${event.createdBy.profilePicture}`
-                        : event.createdBy.profilePicture,
+                  <TouchableOpacity
+                    onPress={() => {
+                      const creatorId =
+                        (event.createdBy as any).id ||
+                        (event.createdBy as any)._id;
+                      if (creatorId) openStory(creatorId);
                     }}
-                    style={[styles.organizerAvatar, { borderRadius: 22 }]}
-                  />
+                    activeOpacity={0.8}
+                  >
+                    <Image
+                      source={{
+                        uri: event.createdBy.profilePicture.startsWith("/")
+                          ? `${getBaseUrl()}${event.createdBy.profilePicture}`
+                          : event.createdBy.profilePicture,
+                      }}
+                      style={[styles.organizerAvatar, { borderRadius: 22 }]}
+                    />
+                  </TouchableOpacity>
                 ) : (
                   <View
                     style={[
@@ -1238,86 +1350,105 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   heroGradient: {
-    padding: 24,
-    paddingTop: 60,
-    paddingBottom: 32,
+    paddingHorizontal: 20,
+    paddingBottom: 28,
   },
   heroNav: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 24,
+    marginBottom: 20,
   },
   navButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: "center",
     alignItems: "center",
-    backdropFilter: "blur(10px)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
   },
   heroContent: {
-    gap: 16,
+    gap: 14,
+  },
+  heroAccentLine: {
+    width: 36,
+    height: 3,
+    borderRadius: 2,
+    marginBottom: 4,
   },
   eventTitle: {
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 34,
+    lineHeight: 40,
   },
   heroBadges: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     flexWrap: "wrap",
   },
   badge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 20,
   },
   badgeText: {
-    fontSize: 13,
+    fontSize: 12,
   },
   locationBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 16,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
   },
   locationText: {
-    fontSize: 14,
+    fontSize: 13,
     flex: 1,
   },
+  distancePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: "rgba(0,0,0,0.25)",
+  },
   distanceText: {
-    fontSize: 13,
+    fontSize: 11,
   },
   actionsGrid: {
     flexDirection: "row",
-    padding: 20,
-    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 4,
+    gap: 10,
   },
   actionCard: {
     flex: 1,
-    padding: 20,
-    borderRadius: 20,
+    paddingVertical: 18,
+    paddingHorizontal: 10,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: "center",
-    gap: 12,
+    gap: 10,
+  },
+  actionCardPressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.96 }],
   },
   actionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     justifyContent: "center",
     alignItems: "center",
     position: "relative",
   },
   liveDot: {
     position: "absolute",
-    top: 4,
-    right: 4,
+    top: 3,
+    right: 3,
     width: 10,
     height: 10,
     borderRadius: 5,
@@ -1325,48 +1456,95 @@ const styles = StyleSheet.create({
     borderColor: "white",
   },
   actionTitle: {
-    fontSize: 15,
+    fontSize: 13,
+    textAlign: "center",
   },
   actionSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
+    textAlign: "center",
   },
   tagsSection: {
-    paddingHorizontal: 20,
-    marginBottom: 20,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+    marginTop: 8,
   },
   tagsContainer: {
     gap: 8,
-    paddingRight: 20,
+    paddingRight: 16,
   },
   tag: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 18,
     borderWidth: 1,
   },
   tagText: {
-    fontSize: 13,
+    fontSize: 12,
   },
   bottomBar: {
-    padding: 20,
-    paddingBottom: Platform.OS === "ios" ? 34 : 20,
+    padding: 16,
+    paddingBottom: Platform.OS === "ios" ? 32 : 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  watchLiveButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  watchLiveDotWrapper: {
+    width: 14,
+    height: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  watchLiveDotPulse: {
+    position: "absolute",
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    opacity: 0.4,
+  },
+  watchLiveDotCore: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  watchLiveText: {
+    fontSize: 15,
+    letterSpacing: 0.3,
   },
   joinButton: {
     width: "100%",
   },
   joinedContainer: {
     flexDirection: "row",
-    gap: 12,
+    gap: 10,
     alignItems: "center",
   },
   alreadyJoinedButton: {
     flex: 1,
-    opacity: 0.8,
+  },
+  attendingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 56,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  attendingBadgeText: {
+    fontSize: 15,
   },
   leaveButton: {
     width: 50,
     height: 50,
-    borderRadius: 25,
+    borderRadius: 14,
     justifyContent: "center",
     alignItems: "center",
   },

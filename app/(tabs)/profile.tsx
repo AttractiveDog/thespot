@@ -2,6 +2,7 @@ import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStory } from "@/contexts/StoryContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
   getBaseUrl,
@@ -36,6 +37,7 @@ export default function ProfileScreen() {
   const { user, token, updateUser, signOut } = useAuth();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme];
+  const { openStory } = useStory();
 
   const [showMenu, setShowMenu] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -269,8 +271,12 @@ export default function ProfileScreen() {
           {/* Avatar + Info row */}
           <View style={styles.avatarRow}>
             <Pressable
-              onPress={isEditing ? handlePickImage : undefined}
-              disabled={!isEditing || isUploadingImage}
+              onPress={
+                isEditing
+                  ? handlePickImage
+                  : () => user?.id && openStory(user.id)
+              }
+              disabled={isUploadingImage}
             >
               <View style={[styles.avatar, { borderColor: colors.primary }]}>
                 {avatarUri ? (

@@ -2,6 +2,7 @@ import { ThemedText } from "@/components/themed-text";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors, Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { useStory } from "@/contexts/StoryContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import {
     Conversation,
@@ -37,6 +38,7 @@ export default function DMScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [userResults, setUserResults] = useState<SearchUser[]>([]);
   const [searching, setSearching] = useState(false);
+  const { openStory } = useStory();
 
   const fetchConversations = useCallback(async () => {
     if (!token) return;
@@ -90,14 +92,19 @@ export default function DMScreen() {
       }
       activeOpacity={0.7}
     >
-      {item.user.profilePicture ? (
-        <Image
-          source={{ uri: item.user.profilePicture }}
-          style={styles.avatar}
-        />
-      ) : (
-        <View style={[styles.avatar, { backgroundColor: colors.border }]} />
-      )}
+      <TouchableOpacity
+        onPress={() => openStory(item.user._id)}
+        activeOpacity={0.85}
+      >
+        {item.user.profilePicture ? (
+          <Image
+            source={{ uri: item.user.profilePicture }}
+            style={styles.avatar}
+          />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: colors.border }]} />
+        )}
+      </TouchableOpacity>
       <View style={styles.conversationInfo}>
         <View style={styles.conversationHeader}>
           <ThemedText style={styles.username} numberOfLines={1}>
@@ -140,11 +147,16 @@ export default function DMScreen() {
       }}
       activeOpacity={0.7}
     >
-      {item.profilePicture ? (
-        <Image source={{ uri: item.profilePicture }} style={styles.avatar} />
-      ) : (
-        <View style={[styles.avatar, { backgroundColor: colors.border }]} />
-      )}
+      <TouchableOpacity
+        onPress={() => openStory(item._id)}
+        activeOpacity={0.85}
+      >
+        {item.profilePicture ? (
+          <Image source={{ uri: item.profilePicture }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, { backgroundColor: colors.border }]} />
+        )}
+      </TouchableOpacity>
       <View style={styles.conversationInfo}>
         <ThemedText style={styles.username} numberOfLines={1}>
           {item.displayName || item.username}
