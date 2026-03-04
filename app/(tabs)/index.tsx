@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Event, getBaseUrl, getEvents, getNotifications } from "@/lib/api";
 import * as Location from "expo-location";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -42,9 +42,17 @@ export default function HomeScreen() {
   const colors = Colors[colorScheme];
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
+  const navigation = useNavigation();
 
   // ── Camera state ──────────────────────────────────────────────────────────
   const [cameraOpen, setCameraOpen] = useState(false);
+
+  // Hide tab bar when camera is open
+  useEffect(() => {
+    navigation.setOptions({
+      tabBarStyle: { display: cameraOpen ? "none" : "flex" },
+    });
+  }, [cameraOpen, navigation]);
 
   // Swipe-right on the home screen opens the camera (like Instagram)
   const panGesture = Gesture.Pan()
@@ -271,21 +279,20 @@ export default function HomeScreen() {
 
   return (
     <>
-      {/* ── Camera Modal (full-screen, covers tab bar) ── */}
-      <Modal
-        visible={cameraOpen}
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setCameraOpen(false)}
-      >
-        <CameraScreen
-          onClose={() => setCameraOpen(false)}
-          onPhoto={(uri) => {
-            // Photo taken — close camera (extend here to navigate/share)
-            setCameraOpen(false);
-          }}
-        />
-      </Modal>
+      {/* ── Camera Layer (full-screen, covers tab bar when hidden) ── */}
+      {cameraOpen && (
+        <View
+          style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 9999 }]}
+        >
+          <CameraScreen
+            onClose={() => setCameraOpen(false)}
+            onPhoto={(uri) => {
+              // Photo taken — close camera (extend here to navigate/share)
+              setCameraOpen(false);
+            }}
+          />
+        </View>
+      )}
 
       {/* ── Home screen with swipe-right gesture ── */}
       <GestureDetector gesture={panGesture}>
