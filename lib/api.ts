@@ -659,6 +659,16 @@ export async function createStory(
   });
 }
 
+export async function deleteStory(
+  storyId: string,
+  token: string,
+): Promise<{ message: string }> {
+  return apiRequest(`/stories/${storyId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
 export async function getStoryFeed(
   token: string,
 ): Promise<{ feed: StoryGroup[] }> {

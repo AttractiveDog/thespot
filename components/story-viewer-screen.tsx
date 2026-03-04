@@ -1,7 +1,9 @@
-import { StoryGroup } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { deleteStory, StoryGroup } from "@/lib/api";
 import { formatDistanceToNowStrict } from "date-fns";
+import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Alert, Image, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ThemedText } from "./themed-text";
 import { IconSymbol } from "./ui/icon-symbol";
@@ -9,14 +11,18 @@ import { IconSymbol } from "./ui/icon-symbol";
 interface StoryViewerScreenProps {
   storyGroup: StoryGroup;
   onClose: () => void;
+  onDeleted?: () => void;
 }
 
 export function StoryViewerScreen({
   storyGroup,
   onClose,
+  onDeleted,
 }: StoryViewerScreenProps) {
   const insets = useSafeAreaInsets();
   const [currentIndex, setCurrentIndex] = useState(0);
+  const { user, token } = useAuth();
+  const router = useRouter();
 
   useEffect(() => {
     // Log story data to verify MongoDB struct/fetch
@@ -47,6 +53,32 @@ export function StoryViewerScreen({
   };
 
   const currentStory = storyGroup.stories[currentIndex];
+
+  const handleDelete = () => {
+    Alert.alert("Delete Story", "Are you sure you want to delete this story?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          if (!token || !currentStory) return;
+          try {
+            await deleteStory(currentStory._id, token);
+            if (onDeleted) onDeleted();
+            else onClose(); // Close anyway or fall back to onClose
+          } catch (err) {
+            console.error("Failed to delete story:", err);
+            Alert.alert("Error", "Could not delete the story.");
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleProfilePress = () => {
+    onClose();
+    router.push(`/user-profile?userId=${storyGroup.user._id}`);
+  };
 
   if (!currentStory) return null;
 
@@ -86,7 +118,7 @@ export function StoryViewerScreen({
 
       {/* Header */}
       <View style={[styles.header, { top: insets.top + 24 }]}>
-        <View style={styles.userInfo}>
+        <TouchableOpacity style={styles.userInfo} onPress={handleProfilePress}>
           <Image
             source={{
               uri:
@@ -101,10 +133,18 @@ export function StoryViewerScreen({
           <ThemedText style={styles.timeText}>
             {formatDistanceToNowStrict(new Date(currentStory.createdAt))}
           </ThemedText>
-        </View>
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-          <IconSymbol name="xmark" size={24} color="#fff" />
         </TouchableOpacity>
+
+        <View style={styles.headerRight}>
+          {user?.id === storyGroup.user._id && (
+            <TouchableOpacity style={styles.closeBtn} onPress={handleDelete}>
+              <IconSymbol name="trash.fill" size={20} color="#fff" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <IconSymbol name="xmark" size={24} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Tap to advance */}
@@ -143,6 +183,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    zIndex: 100, // Make sure header is on top
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   userInfo: {
     flexDirection: "row",

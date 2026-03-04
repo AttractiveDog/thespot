@@ -72,4 +72,28 @@ router.post(
   },
 );
 
+router.delete(
+  "/:id",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<any> => {
+    try {
+      const story = await Story.findOne({
+        _id: req.params.id,
+        user: req.userId,
+      });
+      if (!story) {
+        return res
+          .status(404)
+          .json({ error: "Story not found or unauthorized" });
+      }
+
+      await story.deleteOne();
+      res.json({ message: "Story deleted successfully" });
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Failed to delete story" });
+    }
+  },
+);
+
 export default router;

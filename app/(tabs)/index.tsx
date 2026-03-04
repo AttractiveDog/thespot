@@ -340,6 +340,10 @@ export default function HomeScreen() {
         <StoryViewerScreen
           storyGroup={activeStoryGroup}
           onClose={() => setActiveStoryGroup(null)}
+          onDeleted={() => {
+            setActiveStoryGroup(null);
+            fetchStories();
+          }}
         />
       )}
 
