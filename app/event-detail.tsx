@@ -827,84 +827,168 @@ export default function EventDetailScreen() {
             contentContainerStyle={styles.chatMessagesContent}
             showsVerticalScrollIndicator={false}
           >
-            {chatMessages.map((msg, index) => (
-              <View key={msg.id} style={styles.messageRow}>
-                <Pressable
-                  onPress={() => {
-                    setActiveModal(null);
-                    router.push(`/user-profile?userId=${msg.userId}`);
-                  }}
-                >
-                  {msg.profilePicture ? (
-                    <Image
-                      source={{
-                        uri: msg.profilePicture.startsWith("/")
-                          ? `${getBaseUrl()}${msg.profilePicture}`
-                          : msg.profilePicture,
-                      }}
-                      style={styles.chatAvatarImage}
-                    />
-                  ) : (
-                    <View
-                      style={[
-                        styles.chatAvatarContainer,
-                        { backgroundColor: colors.card },
-                      ]}
-                    >
-                      <ThemedText
-                        style={[
-                          styles.chatAvatarText,
-                          { color: colors.primary, fontFamily: Fonts.bodyBold },
-                        ]}
-                      >
-                        {msg.username[0]}
-                      </ThemedText>
-                    </View>
-                  )}
-                </Pressable>
-
-                <View style={styles.messageContent}>
-                  <View style={styles.messageHeader}>
+            {(() => {
+              const attendeeIds = new Set(
+                (event.attendees || []).map((a: any) => a.id || a._id),
+              );
+              const creatorId =
+                (event.createdBy as any).id || (event.createdBy as any)._id;
+              return chatMessages.map((msg, index) => {
+                const isOrganizer = msg.userId === creatorId;
+                const isGoing = attendeeIds.has(msg.userId);
+                return (
+                  <View key={msg.id} style={styles.messageRow}>
                     <Pressable
                       onPress={() => {
                         setActiveModal(null);
                         router.push(`/user-profile?userId=${msg.userId}`);
                       }}
                     >
+                      {msg.profilePicture ? (
+                        <Image
+                          source={{
+                            uri: msg.profilePicture.startsWith("/")
+                              ? `${getBaseUrl()}${msg.profilePicture}`
+                              : msg.profilePicture,
+                          }}
+                          style={styles.chatAvatarImage}
+                        />
+                      ) : (
+                        <View
+                          style={[
+                            styles.chatAvatarContainer,
+                            { backgroundColor: colors.card },
+                          ]}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.chatAvatarText,
+                              {
+                                color: colors.primary,
+                                fontFamily: Fonts.bodyBold,
+                              },
+                            ]}
+                          >
+                            {msg.username[0]}
+                          </ThemedText>
+                        </View>
+                      )}
+                    </Pressable>
+
+                    <View style={styles.messageContent}>
+                      <View style={styles.messageHeader}>
+                        <Pressable
+                          onPress={() => {
+                            setActiveModal(null);
+                            router.push(`/user-profile?userId=${msg.userId}`);
+                          }}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.messageUsername,
+                              {
+                                color: colors.primary,
+                                fontFamily: Fonts.bodyBold,
+                              },
+                            ]}
+                          >
+                            {msg.username}
+                          </ThemedText>
+                        </Pressable>
+
+                        {/* Attendance flare badge */}
+                        {isOrganizer ? (
+                          <View
+                            style={[
+                              styles.flareBadge,
+                              {
+                                backgroundColor: colors.primary + "22",
+                                borderColor: colors.primary + "55",
+                              },
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.flareText,
+                                {
+                                  color: colors.primary,
+                                  fontFamily: Fonts.bodyBold,
+                                },
+                              ]}
+                            >
+                              ✦ Organizer
+                            </ThemedText>
+                          </View>
+                        ) : isGoing ? (
+                          <View
+                            style={[
+                              styles.flareBadge,
+                              {
+                                backgroundColor: "#22c55e22",
+                                borderColor: "#22c55e55",
+                              },
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.flareText,
+                                {
+                                  color: "#22c55e",
+                                  fontFamily: Fonts.bodyBold,
+                                },
+                              ]}
+                            >
+                              ✓ Going
+                            </ThemedText>
+                          </View>
+                        ) : (
+                          <View
+                            style={[
+                              styles.flareBadge,
+                              {
+                                backgroundColor: colors.icon + "18",
+                                borderColor: colors.icon + "35",
+                              },
+                            ]}
+                          >
+                            <ThemedText
+                              style={[
+                                styles.flareText,
+                                { color: colors.icon, fontFamily: Fonts.body },
+                              ]}
+                            >
+                              Not going
+                            </ThemedText>
+                          </View>
+                        )}
+
+                        <ThemedText
+                          style={[styles.messageDot, { color: colors.icon }]}
+                        >
+                          •
+                        </ThemedText>
+                        <ThemedText
+                          style={[
+                            styles.messageTime,
+                            { color: colors.icon, fontFamily: Fonts.body },
+                          ]}
+                        >
+                          {formatMessageTime(msg.timestamp)}
+                        </ThemedText>
+                      </View>
                       <ThemedText
                         style={[
-                          styles.messageUsername,
-                          { color: colors.primary, fontFamily: Fonts.bodyBold },
+                          styles.messageText,
+                          { color: colors.text, fontFamily: Fonts.body },
                         ]}
                       >
-                        {msg.username}
+                        {msg.message}
                       </ThemedText>
-                    </Pressable>
-                    <ThemedText
-                      style={[styles.messageDot, { color: colors.icon }]}
-                    >
-                      •
-                    </ThemedText>
-                    <ThemedText
-                      style={[
-                        styles.messageTime,
-                        { color: colors.icon, fontFamily: Fonts.body },
-                      ]}
-                    >
-                      {formatMessageTime(msg.timestamp)}
-                    </ThemedText>
+                    </View>
                   </View>
-                  <ThemedText
-                    style={[
-                      styles.messageText,
-                      { color: colors.text, fontFamily: Fonts.body },
-                    ]}
-                  >
-                    {msg.message}
-                  </ThemedText>
-                </View>
-              </View>
-            ))}
+                );
+              });
+            })()}
           </ScrollView>
 
           <View
@@ -1374,6 +1458,16 @@ const styles = StyleSheet.create({
   messageTime: {
     fontSize: 12,
     opacity: 0.6,
+  },
+  flareBadge: {
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  flareText: {
+    fontSize: 9,
+    letterSpacing: 0.1,
   },
   messageText: {
     fontSize: 15,
